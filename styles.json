@@ -1,0 +1,51 @@
+{
+  "vlog": {
+    "voiceId": "bnes5tb6xZ5GxqUjhUSq",
+    "voiceSettings": { "stability": 0.45, "similarity_boost": 0.8, "style": 0.3, "speed": 1.05 },
+    "fontFamily": "Arial Black, Helvetica, sans-serif",
+    "captionColor": "#FFFFFF",
+    "highlightColor": "#FFD60A",
+    "strokeColor": "#000000",
+    "uppercase": false,
+    "captionSize": 78,
+    "captionY": 0.68,
+    "wordsPerCaption": 3,
+    "zoomDefault": "in",
+    "zoomAmount": 0.08,
+    "titleBg": "rgba(0,0,0,0.55)",
+    "accent": "#FFD60A"
+  },
+  "motivacional": {
+    "voiceId": "yfUfwZTRubVrsUZWqzwp",
+    "voiceSettings": { "stability": 0.35, "similarity_boost": 0.85, "style": 0.6, "speed": 1.1 },
+    "fontFamily": "Impact, Arial Black, Helvetica, sans-serif",
+    "captionColor": "#FFFFFF",
+    "highlightColor": "#FF3B1F",
+    "strokeColor": "#000000",
+    "uppercase": true,
+    "captionSize": 112,
+    "captionY": 0.55,
+    "wordsPerCaption": 2,
+    "zoomDefault": "in",
+    "zoomAmount": 0.16,
+    "titleBg": "rgba(180,20,0,0.7)",
+    "accent": "#FF7A00"
+  },
+  "minimal": {
+    "voiceId": "bnes5tb6xZ5GxqUjhUSq",
+    "voiceSettings": { "stability": 0.6, "similarity_boost": 0.75, "style": 0.1, "speed": 1.0 },
+    "fontFamily": "Helvetica Neue, Helvetica, Arial, sans-serif",
+    "captionColor": "#FFFFFF",
+    "highlightColor": "#FFFFFF",
+    "strokeColor": "rgba(0,0,0,0.6)",
+    "uppercase": false,
+    "lowercase": true,
+    "captionSize": 52,
+    "captionY": 0.86,
+    "wordsPerCaption": 5,
+    "zoomDefault": "none",
+    "zoomAmount": 0,
+    "titleBg": "rgba(255,255,255,0.12)",
+    "accent": "#FFFFFF"
+  }
+}

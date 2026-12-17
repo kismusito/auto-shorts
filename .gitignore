@@ -1,0 +1,10 @@
+node_modules/
+models/
+work/
+out/
+public/clips/
+public/voice.mp3
+inbox/*
+!inbox/.gitkeep
+.env
+.atl/
