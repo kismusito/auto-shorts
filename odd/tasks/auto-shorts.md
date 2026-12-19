@@ -72,3 +72,13 @@ Constraints: Claude runs ONLY through the user's Claude subscription via the loc
 - Known gaps: live ElevenLabs untested (no key; draft `say` voice used); Nupi focus untested on real footage; glasses detection unverified; explainer format not run through chat; chat shows raw Markdown from older replies; director miscounted clips once (15 vs 14) and used a clip the scout marked skip; team view merges second scout wave; RDD review deferred at user's "no pares".
 ## Next step
 User drops real glasses/iPhone clips into a new project, adds `.env` ElevenLabs key, iterates from the chat.
+
+## Phase 4 — Learn from comparable projects, requested 2026-12-19
+Repo: private `kismusito/auto-shorts`. Branch `feat/footage-quality`. Source survey: 15 projects; take ideas or MIT code with attribution, nothing from GPL/AGPL/noncommercial/unlicensed repos.
+- [ ] T17 Colour: HLG/PQ → BT.709 and bounded auto-exposure in `scripts/prepare.mjs` — route: delegated
+- [ ] T18 Cuts snap to narration phrase/word starts after voice synthesis — route: delegated
+- [ ] T19 Caption cards break on phrases, no orphan words — route: delegated
+- [ ] T20 `cropX` subject-aware cover crop for horizontal clips — route: delegated
+- [ ] T21 Shake score, cross-batch duplicates, gentle stabilisation for mild shake — route: delegated
+- [ ] T22 Clip-audio edge fades and music ducking — route: delegated
+Checks: tsc, selftests for pure logic, dia-1 before/after, rendered frames inspected.
