@@ -13,7 +13,7 @@ The narration is about **one shared moment** (the excuse that sounds reasonable,
 going back after missing days); the user's day is the proof that it can be done. Build it in four moves:
 1. **Recognition** — name the moment in "tú"/"uno", so precisely that the viewer thinks "that is me". No "yo" yet.
 2. **The honest crack** — what one knows but does not say in that moment.
-3. **Proof** — the user was there too and did it anyway: one or two short sentences in "yo", real facts only. He is
+3. **Proof** — the user was there too and did it anyway: one or two short sentences in "yo", real facts only. The user is
    not better than the viewer: show the doubt or the lack of desire, never discipline or a result to admire.
 4. **Release** — what that proves, small enough to be true for anyone. An observation, never an order.
 
@@ -38,11 +38,12 @@ pictures already show it.
 ## 2. Truth
 The narrator speaks as the user, so never invent their thoughts, feelings, numbers or events.
 Material allowed: what the clips show, what the user says in them, what the user wrote in the note.
-With no note and no speech, tell the story of what is visible (order, contrasts, counts) and return
+With no note and no speech there is no real proof for move 3: still write a draft from what is visible (recognition,
+crack and release can stand on the pictures; the proof only states what the clips show the user doing) and return
 `"needsNote": true` so the director asks the user for one line about the day.
 
 ## 3. Voice
-- Like a voice note to a friend: "hoy casi no voy al gym. en serio, tenía la excusa lista."
+- Spoken, like thinking out loud with a friend: "uno sabe cuándo es cansancio y cuándo es excusa."
 - Short and long sentences mixed. Start in the middle of the thought. Small humor and doubt are welcome.
 - Concrete beats abstract: the hour, the weight, the page number, the thing that went wrong.
 - The generic "tú"/"uno" carries the recognition; never use it to give orders ("hazlo", "tú puedes", "no te rindas").

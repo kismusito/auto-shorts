@@ -28,4 +28,5 @@ Return ONLY this JSON, no prose:
 Story check (always, part of `tone`): read the narration aloud in your head. Flag as priority 1 if it lists the day
 clip by clip, if most sentences only describe the picture, if it sounds like a poem or a slogan, if it gives
 orders to the viewer, or if a stranger would not recognise a moment of their own life in it (remove the "yo" lines: it
-must still speak to them).
+must still speak to them), or if the "yo" proof is missing or not backed by the clips, the user's
+speech or the note.

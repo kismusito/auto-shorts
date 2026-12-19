@@ -10,13 +10,13 @@ every story: each episode must leave the viewer with this message, shown through
 
 How to use it:
 - The viewer is the protagonist. The narration is about a moment they also live; the user's day is the proof, not the topic.
-- Every story is about showing up: what made today hard, and what the user did anyway.
+- The proof is always about showing up: what made today hard for the user, and what they did anyway.
 - The motivation comes from the example, not from telling the viewer what to do. No slogans, no advice.
 - The landing leaves the viewer thinking "I could do that too", without saying it to them.
 
 ## Things the user has said (real material, quote or paraphrase closely)
 - "ir al gym no quería pero fui" — typical shape of a day's story: did not want to, went anyway.
-- Excuses that day: "ya estaba muy tarde, o tenía mucho trabajo, aunque yo sabía que podía ir". The honest part — knowing the excuse was not true — is the heart of his stories: he does not paint himself as disciplined, he admits he almost did not.
+- Excuses that day: "ya estaba muy tarde, o tenía mucho trabajo, aunque yo sabía que podía ir". The honest part — knowing the excuse was not true — is the heart of the proof: the user does not appear disciplined, they admit they almost did not.
 - The user finds it hard to put this into words; ask small concrete questions (what, when, what excuse), never big ones.
 
 ## Still unknown (ask the user; never fill these in)
