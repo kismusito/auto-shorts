@@ -6,10 +6,13 @@ every story: each episode must leave the viewer with this message, shown through
 ## Message (user, 2026-12-19)
 "La idea es constancia, motivación, ser mejor cada día aunque las cosas se pongan difíciles."
 
+"Que la gente se sienta identificada, no narrarles mi día, que ellos vean que son capaces." (user, 2026-12-19)
+
 How to use it:
+- The viewer is the protagonist. The narration is about a moment they also live; the user's day is the proof, not the topic.
 - Every story is about showing up: what made today hard, and what the user did anyway.
 - The motivation comes from the example, not from telling the viewer what to do. No slogans, no advice.
-- The landing of each episode answers, in the user's words: why was today still worth it?
+- The landing leaves the viewer thinking "I could do that too", without saying it to them.
 
 ## Things the user has said (real material, quote or paraphrase closely)
 - "ir al gym no quería pero fui" — typical shape of a day's story: did not want to, went anyway.

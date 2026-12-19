@@ -26,5 +26,6 @@ Return ONLY this JSON, no prose:
 - Never suggest hype, aggressive effects or challenge counters to raise the score.
 
 Story check (always, part of `tone`): read the narration aloud in your head. Flag as priority 1 if it lists the day
-clip by clip, if most sentences only describe the picture, if it sounds like a poem or a slogan, or if you cannot
-say in one sentence what happened today. A good narration could be a voice note to a friend.
+clip by clip, if most sentences only describe the picture, if it sounds like a poem or a slogan, if it gives
+orders to the viewer, or if a stranger would not recognise a moment of their own life in it (remove the "yo" lines: it
+must still speak to them).

@@ -4,18 +4,27 @@ description: How to find the story of a day and write it in a close, spoken voic
 ---
 # Copy for "Un poco mejor"
 
-One person telling a friend how today went. Not a diary read aloud, not a poem, not a list of the day.
+Someone putting into words a moment the viewer also lives. Not a report of the day, not a poem, not a list.
 Latin American Spanish as spoken in Colombia, with "tú" when addressing the viewer: "celular" (never "móvil"), "computador", no Spain or Rioplatense forms.
 
 ## 0. What every episode transmits
-Read `brand/voice.md` first. A story that is only a clever observation about the clips is a failure: the viewer must
-finish knowing what was hard today and why the user kept going. If the day's material cannot support that, say so
-and return `needsNote: true` rather than writing something empty.
+Read `brand/voice.md` first. The viewer must recognise themselves and finish thinking "I could do that too".
+The narration is about **one shared moment** (the excuse that sounds reasonable, starting without wanting to,
+going back after missing days); the user's day is the proof that it can be done. Build it in four moves:
+1. **Recognition** — name the moment in "tú"/"uno", so precisely that the viewer thinks "that is me". No "yo" yet.
+2. **The honest crack** — what one knows but does not say in that moment.
+3. **Proof** — the user was there too and did it anyway: one or two short sentences in "yo", real facts only. He is
+   not better than the viewer: show the doubt or the lack of desire, never discipline or a result to admire.
+4. **Release** — what that proves, small enough to be true for anyone. An observation, never an order.
+
+Two tests before returning it: remove the "yo" lines — does it still speak to a stranger? Could it be a motivational
+poster — then it is too vague; go back to the concrete moment.
+If there is no real proof for move 3 in the day's material, return `needsNote: true` instead of inventing one.
 
 ## 1. Find the story before writing a word
 Read the whole day first: every scout note (`work/scout.json`), the audio report, what the user says in the clips
 (`analysis.clips[].transcript`) and the user's note for the day (in the chat message or `work/project.json`).
-Then answer in one sentence: **what was today about?** Look for:
+Then answer in one sentence: **which moment of today has the viewer lived too?** Look for:
 - something that almost did not happen, or happened late, or twice;
 - a contrast (a slow morning and a rushed afternoon; the plan and what actually happened);
 - a pattern or a number you can count in the clips (three coffees before noon, the phone picked up nine times);
@@ -36,7 +45,7 @@ With no note and no speech, tell the story of what is visible (order, contrasts,
 - Like a voice note to a friend: "hoy casi no voy al gym. en serio, tenía la excusa lista."
 - Short and long sentences mixed. Start in the middle of the thought. Small humor and doubt are welcome.
 - Concrete beats abstract: the hour, the weight, the page number, the thing that went wrong.
-- Talk to the viewer once or twice ("¿te ha pasado?", "ya sabes cómo es").
+- The generic "tú"/"uno" carries the recognition; never use it to give orders ("hazlo", "tú puedes", "no te rindas").
 - The voice can jump in time: open with the end, go back, skip the boring middle.
 
 Never:
@@ -47,9 +56,9 @@ Never:
 - greetings, "en este video", outros ("gracias", "sígueme", "hasta mañana"), challenge framing ("día X de Y"), hype.
 
 Bad: "despierto despacio. el café se asienta. luego la barra: subir, bajar, respirar. leo un poco y lo pienso."
-Good: "hoy casi no voy al gym. tenía la excusa lista: mucho trabajo. a las seis seguía en el teclado y pensé, ya
-fue. pero lo había anotado en la mañana, y me dio rabia verlo ahí sin tachar. fui. cuarenta minutos, nada épico.
-lo taché en el camino de vuelta. raro lo bien que se siente tachar algo tan pequeño."
+Good: "hay una hora del día en la que ya decidiste que no. no lo dices así. dices 'ya es tarde', 'mañana con calma'. y
+suena razonable, siempre suena razonable. pero uno sabe. uno sabe cuándo es cansancio y cuándo es excusa. yo hoy tenía
+dos: era tarde y tenía mucho trabajo. fui igual. sin ganas. resulta que las ganas no eran un requisito."
 
 ## 4. Shape and timing
 - `hook.text` (max ~34 characters, on screen from frame 0) and the first sentence state the tension, not the topic:
