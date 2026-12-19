@@ -35,7 +35,7 @@ hash per second, behind `duplicateOf`).
 ```json
 {
   "style": "aesthetic",
-  "series": { "name": "Un poco mejor", "episode": 1 },
+  "series": { "name": "", "episode": 1 },
   "hook": { "text": "¿Cuánto cabe en un día?" },
   "title": "optional, legacy title card (avoid: a title card first hurts the hook)",
   "segments": [{
@@ -75,7 +75,7 @@ hash per second, behind `duplicateOf`).
   All clip sound fades over 3 frames at the segment's edges.
 - `keepAudio: true`: the clip's own sound at 25% under the narration.
 - `hook.text` is on screen from frame 0 for at least 1.5 s, inside the safe rectangle.
-- `series` renders as a small quiet marker ("Un poco mejor · 01"); never a countdown or challenge counter.
+- `series` renders as a small quiet marker ("día 1"); `episode` is the day. Never a total, goal or countdown.
 - `music.file` is relative to the project's `public/`; omitted when there is no track. `music.volume` is its
   level under speech and `ambient` shots; in gaps of 0.5 s or more it rises to twice that (+6 dB).
 - After the voice is made, `voice.mjs` moves the cuts of a `daily` plan onto phrase or word starts (at most 0.25 s), so

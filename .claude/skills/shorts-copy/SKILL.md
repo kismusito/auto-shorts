@@ -1,8 +1,8 @@
 ---
 name: shorts-copy
-description: How to find the story of a day and write it in a close, spoken voice for the "Un poco mejor" series — hook, narration, labels, and the no-selling rule for Nupi. Use when writing or editing any narrated or on-screen text for a short.
+description: How to find the story of a day and write it in a close, spoken voice for the day-by-day series — hook, narration, labels, and the no-selling rule for Nupi. Use when writing or editing any narrated or on-screen text for a short.
 ---
-# Copy for "Un poco mejor"
+# Copy for the day-by-day series
 
 Someone putting into words a moment the viewer also lives. Not a report of the day, not a poem, not a list.
 Latin American Spanish as spoken in Colombia, with "tú" when addressing the viewer: "celular" (never "móvil"), "computador", no Spain or Rioplatense forms.
@@ -10,7 +10,10 @@ Latin American Spanish as spoken in Colombia, with "tú" when addressing the vie
 ## 0. What every episode transmits
 Read `brand/voice.md` first. The viewer must recognise themselves and finish thinking "I could do that too".
 The narration is about **one shared moment** (the excuse that sounds reasonable, starting without wanting to,
-going back after missing days); the user's day is the proof that it can be done. Build it in four moves:
+going back after missing days); the user's day is the proof that it can be done. 
+**Day 1 is different: the manifesto.** First person from the start, in the user's own words from `brand/voice.md`:
+where they started, what they found out, and that this is only the beginning. Open with "día 1". No four moves.
+From day 2 on, build it in four moves:
 1. **Recognition** — name the moment in "tú"/"uno", so precisely that the viewer thinks "that is me". No "yo" yet.
 2. **The honest crack** — what one knows but does not say in that moment.
 3. **Proof** — the user was there too and did it anyway: one or two short sentences in "yo", real facts only. The user is
@@ -55,7 +58,7 @@ Never:
   picture shows, delete it;
 - greeting-card lines ("un día está hecho de poco", "la tarde se va sin hacer ruido"), morals, advice, slogans;
 - strings of three-word sentences with the same rhythm;
-- greetings, "en este video", outros ("gracias", "sígueme", "hasta mañana"), challenge framing ("día X de Y"), hype.
+- greetings, "en este video", outros ("gracias", "sígueme", "hasta mañana"), a goal or countdown ("día X de 100", "hasta lograr…"), hype.
 
 Bad: "despierto despacio. el café se asienta. luego la barra: subir, bajar, respirar. leo un poco y lo pienso."
 Good: "hay una hora del día en la que ya decidiste que no. no lo dices así. dices 'ya es tarde', 'mañana con calma'. y
@@ -64,7 +67,7 @@ dos: era tarde y tenía mucho trabajo. fui igual. sin ganas. resulta que las gan
 
 ## 4. Shape and timing
 - `hook.text` (max ~34 characters, on screen from frame 0) and the first sentence state the tension, not the topic:
-  "hoy casi no voy" beats "mi rutina de hoy". A question or a number helps; calm, never shouted.
+  "hoy casi no voy" beats "mi rutina de hoy". A question or a number helps; firm, never shouted. From day 2 the hook may start with "día N".
 - 2.6–3.0 words per second of video. Leave silence only on ambient moments.
 - The turn lands around 60–70% of the video; the landing is the last sentence and ends with the video.
 - The last line should close what the hook opened (so the video loops), without repeating it word for word.
@@ -89,7 +92,7 @@ to match the words, and never switch the story to whatever has the most clips.
 ## 7. Labels and marker
 - Labels are quiet time or place tags ("6:10", "gym"), lowercase, max 12 characters, only where they help follow
   a time jump.
-- `series`: `{ "name": "Un poco mejor", "episode": N }`. No challenge counters.
+- `series`: `{ "name": "", "episode": N }` where N is the day. Never a total or a goal.
 
 ## Explainer format
 No AI narrator: the user's own speech is the text. Only choose the hook (their strongest sentence, trimmed) and labels.

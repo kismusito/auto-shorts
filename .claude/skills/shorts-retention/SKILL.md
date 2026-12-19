@@ -16,5 +16,5 @@ description: How to measure and fix the predicted retention of a short with the 
 3. Re-run the meter. Stop when the score is ≥ 80 with no `fail`, or after 3 rounds; report what is still weak.
 
 The thresholds are creator-practice heuristics (see `docs/retention-research.md`), not guarantees. The tone of the
-series wins over the meter: never add hype, aggressive effects or a challenge counter to raise the score.
+series wins over the meter: never add hype, aggressive effects, a goal or a countdown to raise the score.
 For `format: "explainer"` the pacing thresholds are relaxed by the script.

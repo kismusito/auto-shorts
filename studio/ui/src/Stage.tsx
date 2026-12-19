@@ -47,14 +47,14 @@ export const Stage = ({ detail, styles, rev, render, onUploaded, onSend, onExpor
     );
   }
 
-  const series = plan.series ?? (project && { name: 'Un poco mejor', episode: project.episode });
+  const series = plan.series ?? (project && { name: '', episode: project.episode });
   const format = plan.format ?? project?.format ?? 'daily';
   const rendering = render && !render.done;
 
   return (
     <main className="stage">
       <header className="stage-head">
-        {series && <strong>{series.name} · {String(series.episode).padStart(2, '0')}</strong>}
+        {series && <strong>{series.name ? `${series.name} · ` : ''}Día {series.episode}</strong>}
         <span className="badge">{FORMATS[format]}</span>
         <small className="grow">{(planFrames(plan) / FPS).toFixed(1)} s · {plan.segments.length} cortes{plan.voice ? '' : ' · sin voz'}</small>
         {plan.voice?.draft && <span className="chip warn" title="Voz del sistema; con una clave de ElevenLabs se genera la voz final">voz de borrador</span>}

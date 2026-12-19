@@ -51,7 +51,7 @@ export const SeriesMarker: React.FC<{ name: string; episode: number; style: Styl
       color: style.captionColor, fontSize: 30, fontWeight: 500, letterSpacing: '0.16em', textShadow: '0 2px 10px rgba(0,0,0,0.6)',
     }}
   >
-    {`${name} · ${String(episode).padStart(2, '0')}`.toLowerCase()}
+    {`${name ? `${name} · ` : ''}día ${episode}`.toLowerCase()}
   </div>
 );
 

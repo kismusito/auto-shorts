@@ -103,7 +103,7 @@ function runAgent(slug, message, resume = true) {
   save();
 
   const meta = readJson(path.join(work, 'project.json'));
-  const context = meta ? ` Format: ${meta.format}. Series "Un poco mejor", episode ${meta.episode}.` : '';
+  const context = meta ? ` Format: ${meta.format}. Day-by-day series, day ${meta.episode}.` : '';
   // The CLI must use the logged-in Claude subscription, never an API key from the environment.
   const { ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, ...env } = process.env;
   const child = spawn('claude', [
@@ -309,9 +309,9 @@ async function handle(req, res) {
     const newSlug = String(name ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
     if (!newSlug) return fail(res, 400, 'name must contain letters or numbers');
     if (fs.existsSync(dirOf(newSlug))) return fail(res, 409, 'project already exists');
-    const episodes = fs.readdirSync(PROJECTS).map((d) => projectOf(d)?.episode ?? 0);
+    const days = fs.readdirSync(PROJECTS).map(projectOf).filter((p) => p?.format === 'daily').map((p) => p.episode ?? 0);
     for (const dir of ['inbox', 'work', 'public', 'out']) fs.mkdirSync(path.join(dirOf(newSlug), dir), { recursive: true });
-    writeJson(path.join(dirOf(newSlug), 'work/project.json'), { name: String(name).trim(), format, episode: Math.max(0, ...episodes) + 1 });
+    writeJson(path.join(dirOf(newSlug), 'work/project.json'), { name: String(name).trim(), format, episode: Math.max(0, ...days) + (format === 'daily' ? 1 : 0) });
     return send(res, 201, { slug: newSlug });
   }
 

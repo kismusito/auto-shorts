@@ -1,7 +1,7 @@
 # auto-shorts — operating manual for Claude
 
 A local editor that turns the user's day-in-the-life clips (mostly smart-glasses POV, some iPhone; up to ~100 per
-day) into vertical 1080x1920 shorts for the series "Un poco mejor". Talk to the user in Spanish; code and files
+day) into vertical 1080x1920 shorts for a series that follows the user day by day ("día N"); the series name is not chosen yet. Talk to the user in Spanish; code and files
 stay in English. Claude runs here only through the user's Claude subscription (local CLI) — never add an
 Anthropic API key or SDK call.
 
@@ -12,7 +12,7 @@ shorts-retention). Messages from the studio start with `Studio chat. Project dir
 
 ## Non-negotiables
 - Never invent footage, app screens or facts. Only what the clips show.
-- The series is a calm, aesthetic diary of getting a bit better. Not a challenge, not hype.
+- The series is a day-by-day journey with no fixed goal ("día N", never "día N de X"). Day 1 is the user's manifesto; every later day is proof. Firm and honest, never hype.
 - Nupi (the user's app) is a companion that is always there: when the phone is brought close, focus and highlight
   it gently. Never sell it — no calls to action, no feature pitch, named at most once in passing.
 - Two formats: `daily` (montage + AI narrator) and `explainer` (the user explains something in their own voice).

@@ -1,7 +1,14 @@
-# Voice profile — "Un poco mejor"
+# Voice profile — day-by-day series
 
 Written from the user's own answers. The copywriter reads this before every narration. It is the reason behind
 every story: each episode must leave the viewer with this message, shown through the day, never preached.
+
+## The series (user, 2026-12-19)
+A journey day by day with no fixed goal: "la idea es el viaje sin una meta fija". Day 1 is the manifesto.
+
+## Starting point and belief (user's words, 2026-12-19) — material for day 1 and for proof lines
+"decidí empezar este camino porque me sentía perdido y sin ninguna motivación, pero descubrí que la motivación es solo
+una excusa, la obsesión y la disciplina deben primar sobre todo y por eso este es solo el comienzo."
 
 ## Message (user, 2026-12-19)
 "La idea es constancia, motivación, ser mejor cada día aunque las cosas se pongan difíciles."
