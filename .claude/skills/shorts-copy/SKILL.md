@@ -47,7 +47,7 @@ crack and release can stand on the pictures; the proof only states what the clip
 
 ## 3. Voice
 - Spoken, like thinking out loud with a friend. Recognition in "uno"/"tú": "uno sabe cuándo es cansancio y cuándo
-  es excusa." Proof in "yo", short and plain: "yo hoy tenía dos. no quería. fui igual."
+  es excusa." Proof in "yo", short and plain: "yo hoy tenía dos. fui igual." (a feeling such as "no quería" only when the user said it)
 - Short and long sentences mixed. Start in the middle of the thought. Small humor and doubt are welcome.
 - Concrete beats abstract: the hour, the weight, the page number, the thing that went wrong.
 - The generic "tú"/"uno" carries the recognition; never use it to give orders ("hazlo", "tú puedes", "no te rindas").

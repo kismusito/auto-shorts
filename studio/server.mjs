@@ -309,9 +309,9 @@ async function handle(req, res) {
     const newSlug = String(name ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
     if (!newSlug) return fail(res, 400, 'name must contain letters or numbers');
     if (fs.existsSync(dirOf(newSlug))) return fail(res, 409, 'project already exists');
-    const days = fs.readdirSync(PROJECTS).map(projectOf).filter((p) => p?.format === 'daily').map((p) => p.episode ?? 0);
+    const days = fs.readdirSync(PROJECTS).map((d) => projectOf(d)).filter((p) => p && p.format !== 'explainer').map((p) => p.episode ?? 0);
     for (const dir of ['inbox', 'work', 'public', 'out']) fs.mkdirSync(path.join(dirOf(newSlug), dir), { recursive: true });
-    writeJson(path.join(dirOf(newSlug), 'work/project.json'), { name: String(name).trim(), format, episode: Math.max(0, ...days) + (format === 'daily' ? 1 : 0) });
+    writeJson(path.join(dirOf(newSlug), 'work/project.json'), { name: String(name).trim(), format, episode: format === 'daily' ? Math.max(0, ...days) + 1 : Math.max(1, ...days) });
     return send(res, 201, { slug: newSlug });
   }
 

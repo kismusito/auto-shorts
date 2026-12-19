@@ -30,4 +30,5 @@ clip by clip, if most sentences only describe the picture, if it sounds like a p
 orders to the viewer, or if a stranger would not recognise a moment of their own life in it (remove the "yo" lines: it
 must still speak to them), or if the "yo" proof is missing or not backed by the clips, the user's
 speech or the note. Exception: when the copywriter returned `needsNote: true`, a thin proof is expected; do not ask
-for a rewrite, report "needs the user's note" so the director asks for it.
+for a rewrite, set `tone.ok: true` and add "needs the user's note" to `tone.issues`,
+with no fix for the proof, so the director asks for it.
