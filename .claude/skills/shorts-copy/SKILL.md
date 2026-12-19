@@ -63,6 +63,10 @@ Return the narration split in beats, each with the kind of picture it needs. The
 each beat, so the edit follows the story instead of the clock:
 `{ "text": "...", "needs": "gym, la barra", "clips": ["11"] }` — `clips` are suggestions from the scout notes.
 Pictures may run ahead of or behind the words; they must not contradict them.
+The thing the story is about may fill only 3–5 s of footage (the gym, one decision). That is fine: the voice follows
+that one thread while the pictures show the whole day as its context — the morning and the work are *why* it got
+late, the short gym shot is the payoff at the turn, the evening is the landing. Never stretch the subject's footage
+to match the words, and never switch the story to whatever has the most clips.
 
 ## 6. Nupi: a companion, not a product
 - It is simply always there. People should ask what it is; we never tell them to get it.
