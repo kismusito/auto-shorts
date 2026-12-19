@@ -34,10 +34,10 @@ export const Stage = ({ detail, styles, rev, render, onUploaded, onSend, onExpor
         <ClipDrop slug={slug} compact={false} onUploaded={onUploaded} />
         {detail.clips.length > 0 && (
           <>
-            <label htmlFor="style-note">Enfoque del día (opcional)</label>
+            <label htmlFor="style-note">¿Qué fue lo que más te costó hoy, y lo hiciste igual?</label>
             <input id="style-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ej.: hoy fue un día lento, enfócate en la mañana" disabled={detail.running} />
             <button type="button" className="primary" disabled={detail.running}
-              onClick={() => onSend(`Crea la primera versión del short con los clips del inbox.${note.trim() ? ` Nota: ${note.trim()}` : ''}`)}>
+              onClick={() => onSend(`Crea la primera versión del short con los clips del inbox.${note.trim() ? ` Lo que más me costó hoy: ` : ''}`)}>
               {detail.running ? 'El equipo está creando el video…' : 'Crear video'}
             </button>
           </>
