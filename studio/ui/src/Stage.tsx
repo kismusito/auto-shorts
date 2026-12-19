@@ -37,7 +37,7 @@ export const Stage = ({ detail, styles, rev, render, onUploaded, onSend, onExpor
             <label htmlFor="style-note">¿Qué fue lo que más te costó hoy, y lo hiciste igual?</label>
             <input id="style-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ej.: hoy fue un día lento, enfócate en la mañana" disabled={detail.running} />
             <button type="button" className="primary" disabled={detail.running}
-              onClick={() => onSend(`Crea la primera versión del short con los clips del inbox.${note.trim() ? ` Lo que más me costó hoy: ` : ''}`)}>
+              onClick={() => onSend(`Crea la primera versión del short con los clips del inbox.${note.trim() ? ` Lo que más me costó hoy: ${note.trim()}` : ''}`)}>
               {detail.running ? 'El equipo está creando el video…' : 'Crear video'}
             </button>
           </>
