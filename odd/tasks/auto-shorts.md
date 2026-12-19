@@ -84,3 +84,12 @@ Repo: private `kismusito/auto-shorts`. Branch `feat/footage-quality`. Source sur
 Checks: tsc, selftests for pure logic, dia-1 before/after, rendered frames inspected.
 - Phase 4 evidence: tsc and `npm test` pass (parent re-ran); HLG/PQ output now bt709 (synthetic clips); dia-1 cuts on a word start 14→20 of 27, retention 93→93; walking clip shake 3.64→1.87; 100-clip ingest 130 s (old script same day: 130 s). Parent moved aesthetic captions to 0.70 so they clear the picture edge in blur shots, re-rendered dia-1 and inspected 6 frames.
 - Open: real iPhone HDR and glasses footage, ducking with a real track, new scout fields through the studio chat; auto-exposure effect is barely visible.
+
+## Phase 5 — Real, not AI: silent daily format (user, 2026-12-19)
+User: "en un mundo lleno de IA la gente quiere algo real". Daily videos have no AI voice; on-screen text uses only the
+user's own words; real clip sound plus music the user chooses; AI only edits.
+Earlier the same day: series became a day-by-day journey ("día N", no goal), day 1 = manifesto (commits e8a6582, 996bcfd).
+- [ ] T23 Plan `texts` cards + silent render path (no voice, captions from cards, clip sound up) — route: delegated (multi-file)
+- [ ] T24 Copywriter returns cards cut only from the user's words; director/critic/skills follow the silent format — route: delegated
+- [ ] T25 Retention meter scores silent plans (reading speed, card timing) instead of voice metrics — route: delegated
+Checks: tsc, `npm test` with new asserts, dia-1 rebuilt from the studio chat and rendered, frames inspected.
