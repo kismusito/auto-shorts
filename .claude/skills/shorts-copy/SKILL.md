@@ -7,6 +7,11 @@ description: How to find the story of a day and write it in a close, spoken voic
 One person telling a friend how today went. Not a diary read aloud, not a poem, not a list of the day.
 Latin American Spanish as spoken in Colombia, with "tú" when addressing the viewer: "celular" (never "móvil"), "computador", no Spain or Rioplatense forms.
 
+## 0. What every episode transmits
+Read `brand/voice.md` first. A story that is only a clever observation about the clips is a failure: the viewer must
+finish knowing what was hard today and why the user kept going. If the day's material cannot support that, say so
+and return `needsNote: true` rather than writing something empty.
+
 ## 1. Find the story before writing a word
 Read the whole day first: every scout note (`work/scout.json`), the audio report, what the user says in the clips
 (`analysis.clips[].transcript`) and the user's note for the day (in the chat message or `work/project.json`).
