@@ -1,7 +1,19 @@
 import { useMemo } from 'react';
 import { spring, useCurrentFrame, useVideoConfig } from 'remotion';
-import { applyCase, textStyle } from './Overlays';
+import { applyCase, textStyle, useFade } from './Overlays';
 import { H, SAFE, captionCards, type Style, type Word } from './plan';
+
+// A silent plan's card: the user's own words, in the caption look and place, faded in and out over 6 frames
+export const TextCard: React.FC<{ text: string; style: Style }> = ({ text, style }) => (
+  <div
+    style={{
+      position: 'absolute', top: style.captionY * H, left: SAFE.left, width: SAFE.width, transform: 'translateY(-50%)', textAlign: 'center',
+      textWrap: 'balance', color: style.captionColor, opacity: useFade(6, 6), ...textStyle(style, style.captionSize),
+    }}
+  >
+    {applyCase(text, style)}
+  </div>
+);
 
 export const Captions: React.FC<{ words: Word[]; style: Style }> = ({ words, style }) => {
   const frame = useCurrentFrame();

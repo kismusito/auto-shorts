@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api, type Retention } from './App';
 
-const SECTIONS: Record<string, string> = { hook: 'Gancho', pacing: 'Ritmo', voice: 'Voz', ending: 'Final' };
+const SECTIONS: Record<string, string> = { hook: 'Gancho', pacing: 'Ritmo', voice: 'Voz', text: 'Texto', ending: 'Final' };
 const STATUS: Record<string, string> = { warn: 'mejorable', fail: 'falla' };
 // Short Spanish name + fix per metric id of scripts/retention.mjs; unknown ids fall back to the raw text
 const METRICS: Record<number, [string, string]> = {
@@ -24,6 +24,10 @@ const METRICS: Record<number, [string, string]> = {
   17: ['Etiquetas de avance', 'Agrega etiquetas de hora o lugar'],
   18: ['Clips distintos', 'Usa más clips distintos'],
   19: ['Lenguaje de venta', 'Quita el lenguaje de venta'],
+  20: ['Tiempo de lectura', 'Deja la tarjeta más tiempo o acórtala'],
+  21: ['Letras por segundo', 'Deja la tarjeta más tiempo o acórtala'],
+  22: ['Tarjetas de texto', 'Usa de 3 a 6 tarjetas con tus palabras'],
+  23: ['Texto sobre el gancho', 'Empieza la primera tarjeta después del gancho'],
 };
 const tone = (score: number) => (score >= 80 ? 'good' : score >= 60 ? 'warn' : 'fail');
 

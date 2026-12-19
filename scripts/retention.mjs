@@ -3,10 +3,11 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { SAFE, captionCards } from '../src/plan.ts';
+import { SAFE, captionCards, hookSeconds, isSilent, validateTexts } from '../src/plan.ts';
 
-const WEIGHTS = { hook: 0.4, pacing: 0.3, voice: 0.2, ending: 0.1 };
-const SECTION = (id) => (id <= 6 ? 'hook' : id <= 10 || id === 17 || id === 18 ? 'pacing' : id <= 14 ? 'voice' : id <= 16 ? 'ending' : null);
+// Silent plans score their on-screen text (ids 14 and 20-23) where narrated plans score the voice (ids 11-14)
+const weights = (words) => ({ hook: 0.4, pacing: 0.3, [words]: 0.2, ending: 0.1 });
+const SECTION = (id, words) => (id <= 6 ? 'hook' : id <= 10 || id === 17 || id === 18 ? 'pacing' : id <= 14 || id >= 20 ? words : id <= 16 ? 'ending' : null);
 const SALES = ['descarga', 'descárgala', 'link en la bio', 'enlace en la bio', 'pruébala', 'prueba gratis', 'la mejor app', 'regístrate', 'suscríbete', 'cómprala'];
 const OUTRO = ['gracias', 'sígueme', 'hasta mañana', 'hasta luego', 'hasta la próxima', 'nos vemos', 'adiós'];
 const SECOND_PERSON = new Set(['tú', 'tu', 'tus', 'te', 'ti', 'contigo', 'usted', 'ustedes', 'vos', 'puedes', 'quieres', 'sabes', 'tienes', 'eres', 'has', 'mira', 'imagina']);
@@ -26,6 +27,7 @@ export function analyze(plan, style, analysis) {
     if (typeof s.clip !== 'string' || !(s.to > s.from) || s.from < 0) throw new Error(`segment ${i + 1} needs clip and from < to`);
   });
   const explainer = plan.format === 'explainer';
+  const silent = isSilent(plan);
   let t = 0;
   const shots = plan.segments.map((seg, i) => {
     const shot = { n: i + 1, seg, start: t, len: (seg.to - seg.from) / (seg.speed ?? 1) };
@@ -33,18 +35,20 @@ export function analyze(plan, style, analysis) {
     return shot;
   });
   const duration = t;
+  const texts = silent ? plan.texts : [];
+  validateTexts(texts, duration);
   const lens = shots.map((s) => s.len);
   const hook = plan.hook?.text?.trim() ?? '';
-  const narration = explainer && !plan.narration ? shots.flatMap((s) => s.seg.words ?? []).map((w) => w.text).join(' ') : plan.narration?.trim() ?? '';
+  const narration = silent ? texts.map((c) => c.text).join(' ') : explainer && !plan.narration ? shots.flatMap((s) => s.seg.words ?? []).map((w) => w.text).join(' ') : plan.narration?.trim() ?? '';
   // Spoken words in video time: the narrator's, or the segments' own speech in an explainer
   const words = explainer
     ? shots.flatMap((s) => (s.seg.words ?? []).map((w) => ({ text: w.text, start: s.start + w.start, end: s.start + w.end })))
     : plan.voice?.words ?? [];
   const timed = words.length > 0;
-  const noVoice = narration ? 'no word timings yet: run voice.mjs' : 'the plan has no narration';
+  const noVoice = silent ? 'silent plan: no narrator' : narration ? 'no word timings yet: run voice.mjs' : 'the plan has no narration';
   const sentenceEnd = words.findIndex((w) => /[.?!…]$/.test(w.text));
-  const firstSentence = narration.split(/(?<=[.?!…])\s+/)[0] ?? '';
-  const lastSentence = narration.split(/(?<=[.?!…])\s+/).at(-1) ?? '';
+  const firstSentence = silent ? texts[0]?.text ?? '' : narration.split(/(?<=[.?!…])\s+/)[0] ?? '';
+  const lastSentence = silent ? texts.at(-1)?.text ?? '' : narration.split(/(?<=[.?!…])\s+/).at(-1) ?? '';
   const metrics = [];
   const add = (id, name, value, unit, status, good, fix) =>
     metrics.push({ id, name, value: typeof value === 'number' ? r2(value) : value, unit, status, good, ...(status !== 'good' && fix ? { [status === 'na' ? 'reason' : 'fix']: fix } : {}) });
@@ -62,7 +66,7 @@ export function analyze(plan, style, analysis) {
   const hookText = `${hook} ${firstSentence}`;
   const devices = [/[¿?]/.test(hookText) && 'question', /\d/.test(hookText) && 'digit', tokens(hookText).some((w) => SECOND_PERSON.has(w)) && 'second person'].filter(Boolean);
   add(4, 'Hook has a question, digit or second person', devices.join(', ') || 'none', '', devices.length ? 'good' : 'fail', '≥ 1 of 3',
-    'Rewrite the hook text or the first narration sentence as a question, with a number, or addressing the viewer ("tú"); never open with a greeting.');
+    silent ? 'Pick a hook from the user\'s own words that holds a question or a number (or start it with "día N"); never open with a greeting.' : 'Rewrite the hook text or the first narration sentence as a question, with a number, or addressing the viewer ("tú"); never open with a greeting.');
   add(5, 'Time to first cut', lens[0], 's', band(lens[0], { goodHi: 1.5, failHi: 2.5 }), '≤ 1.5 s', `Segment 1 lasts ${r2(lens[0])} s; trim it to ≤ 1.5 s.`);
   const early = shots.filter((s) => s.start > 0 && s.start <= 3).length;
   add(6, 'Cuts in first 3 s', early, 'cuts', early === 0 ? 'fail' : early >= 2 && early <= 4 ? 'good' : 'warn', '2–4',
@@ -78,8 +82,8 @@ export function analyze(plan, style, analysis) {
     median < 0.8 ? `The median shot is ${r2(median)} s; hold more shots for 0.8–1.5 s so they can be read.` : `The median shot is ${r2(median)} s; trim the longer segments toward ${explainer ? '2–4' : '0.8–1.5'} s.`);
   add(8, 'Max shot length', longest.len, 's', band(longest.len, { goodHi: limits.maxGood, failHi: limits.maxFail }), `≤ ${limits.maxGood} s`,
     `Segment ${longest.n} lasts ${r2(longest.len)} s; trim to ≤ ${limits.maxGood} s or split it.`);
-  // Visual events: every cut (transitions, labels and speed changes land on cuts), focus punch-ins, the hook text, then the end
-  const events = [...new Set([...(hook ? [0] : []), ...shots.flatMap((s) => [s.start, ...(s.seg.focus ? [s.start + 0.1] : [])]), duration])].sort((a, b) => a - b);
+  // Visual events: every cut (transitions, labels and speed changes land on cuts), focus punch-ins, the hook text, text cards, then the end
+  const events = [...new Set([...(hook ? [0] : []), ...texts.map((c) => c.from), ...shots.flatMap((s) => [s.start, ...(s.seg.focus ? [s.start + 0.1] : [])]), duration])].sort((a, b) => a - b);
   let gap = { len: 0, at: 0 };
   events.forEach((e, i) => { if (i && e - events[i - 1] > gap.len) gap = { len: e - events[i - 1], at: events[i - 1] }; });
   add(9, 'Longest gap without a visual event', gap.len, 's', band(gap.len, { goodHi: 2.5, failHi: 4 }), '≤ 2.5 s',
@@ -113,7 +117,7 @@ export function analyze(plan, style, analysis) {
     add(13, 'Caption coverage / peak chars per second per card', `${Math.round(coverage * 100)}% / ${r2(peak)}`, '', worst(band(coverage, { goodLo: 0.95, failLo: 0.8 }), band(peak, { goodHi: 17, failHi: 21 })), '≥ 95% / ≤ 17',
       coverage < 0.95 ? 'Some spoken words have no caption: re-run voice.mjs (daily) or copy every word inside each cut into segment.words (explainer).'
         : `Caption card ${cps.indexOf(peak) + 1} ("${cards[cps.indexOf(peak)].map((w) => w.text).join(' ')}") reads at ${r2(peak)} chars/s; use shorter words there or lower wordsPerCaption.`);
-  } else for (const [id, name] of [[11, 'Narration words/s (Spanish)'], [12, 'Longest narrator silence'], [13, 'Caption coverage / peak chars per second per card']]) add(id, name, null, '', 'na', '', noVoice);
+  } else if (!silent) for (const [id, name] of [[11, 'Narration words/s (Spanish)'], [12, 'Longest narrator silence'], [13, 'Caption coverage / peak chars per second per card']]) add(id, name, null, '', 'na', '', noVoice);
   const outside = [];
   const capHalf = style.captionSize * 1.15; // two lines, centered on captionY
   if (style.captionY * 1920 - capHalf < SAFE.top || style.captionY * 1920 + capHalf > SAFE.bottom || style.captionY < 0.6 || style.captionY > 0.72) outside.push(`captions (captionY ${style.captionY})`);
@@ -123,12 +127,32 @@ export function analyze(plan, style, analysis) {
   add(14, 'Text inside safe rectangle', outside.length ? outside.join('; ') : '100%', '', outside.length ? 'fail' : 'good', '100%',
     `Outside the safe rectangle (x 60–960, y 250–1500) or overlapping: ${outside.join('; ')}. Shorten the hook or set the style's captionY to 0.60–0.72 / a smaller hookSize.`);
 
+  // 20-23 reading (silent plans): every card readable, a few cards, none fighting the hook at frame 0
+  if (silent) {
+    const need = (c) => 0.3 * tokens(c.text).length + 0.4;
+    const slowest = texts.reduce((a, c) => (!a || (c.to - c.from) / need(c) < (a.to - a.from) / need(a) ? c : a), null);
+    const ratio = slowest ? (slowest.to - slowest.from) / need(slowest) : 1;
+    add(20, 'Card time vs reading time (tightest card)', slowest ? `${r2(slowest.to - slowest.from)} of ${r2(need(slowest))}` : 'no cards', 's', band(ratio, { goodLo: 1, failLo: 0.7 }), '≥ 0.3 s per word + 0.4 s',
+      slowest && `Card "${slowest.text}" is on screen ${r2(slowest.to - slowest.from)} s but needs ${r2(need(slowest))} s: hold it longer or trim it to fewer of the user's words.`);
+    const cps = texts.map((c) => c.text.trim().length / (c.to - c.from));
+    const peak = Math.max(0, ...cps);
+    add(21, 'Peak characters per second per card', peak, 'chars/s', band(peak, { goodHi: 15, failHi: 20 }), '≤ 15',
+      peak && `Card "${texts[cps.indexOf(peak)].text}" reads at ${r2(peak)} chars/s; hold it longer or trim it.`);
+    const [lo, hi] = duration < 30 ? [3, 5] : [4, 6];
+    add(22, 'Number of text cards', texts.length, 'cards', texts.length >= 3 && texts.length <= 6 ? 'good' : texts.length < 2 || texts.length > 8 ? 'fail' : 'warn', '3–6',
+      texts.length < 3 ? `Only ${texts.length} card(s): use ${lo}–${hi} cards from the user's own words, or ask the user for a note about the day.` : `${texts.length} cards: keep the ${hi} strongest so each one can breathe.`);
+    const early = hook && texts.find((c) => c.from < 0.3);
+    add(23, 'First card clear of the hook', texts[0]?.from ?? 'no cards', texts.length ? 's' : '', early ? 'warn' : 'good', '≥ 0.3 s when there is a hook',
+      early && `Card "${early.text}" appears with the hook at frame 0; start it at ${r2(hookSeconds(hook))} s unless the two are meant to read together.`);
+  }
+
   // 15-16 ending
   const tail = timed ? Math.abs(duration - words.at(-1).end) : null;
-  const durStatus = band(duration, { goodLo: 25, goodHi: 45, failLo: 15, failHi: 60 });
+  const durStatus = silent ? band(duration, { goodLo: 15, goodHi: 45, failLo: 10, failHi: 60 }) : band(duration, { goodLo: 25, goodHi: 45, failLo: 15, failHi: 60 });
   const tailStatus = tail === null ? 'good' : band(tail, { goodHi: 0.7, failHi: 1.5 });
-  add(15, 'Total duration; narration end vs video end', `${r2(duration)} s; ${tail === null ? 'n/a' : `${r2(tail)} s`}`, '', worst(durStatus, tailStatus), '25–45 s; ±0.7 s',
-    [durStatus !== 'good' && `The video lasts ${r2(duration)} s; ${duration < 25 ? 'add segments' : 'cut segments'} to land in 25–45 s.`,
+  const range = silent ? [15, 45] : [25, 45];
+  add(15, 'Total duration; narration end vs video end', `${r2(duration)} s; ${tail === null ? 'n/a' : `${r2(tail)} s`}`, '', worst(durStatus, tailStatus), `${range.join('–')} s; ±0.7 s`,
+    [durStatus !== 'good' && `The video lasts ${r2(duration)} s; ${duration < range[0] ? 'add segments' : 'cut segments'} to land in ${range.join('–')} s.`,
       tailStatus !== 'good' && `The voice ends ${r2(tail)} s ${duration > words.at(-1).end ? 'before' : 'after'} the video; ${duration > words.at(-1).end ? 'trim the last segments or add a closing line' : 'trim the narration or add segments'}.`].filter(Boolean).join(' '));
   const outro = has(lastSentence, OUTRO);
   const content = (text) => tokens(text).filter((w) => w.length >= 4 && !STOP.has(w));
@@ -152,9 +176,10 @@ export function analyze(plan, style, analysis) {
     `Rewrite without selling (${brand.join('; ')}): no call to action, Nupi at most once and in passing, never in the hook.`);
 
   const points = { good: 100, warn: 50, fail: 0 };
+  const WEIGHTS = weights(silent ? 'text' : 'voice');
   const sections = {};
   for (const name of Object.keys(WEIGHTS)) {
-    const scored = metrics.filter((m) => SECTION(m.id) === name && m.status !== 'na');
+    const scored = metrics.filter((m) => SECTION(m.id, silent ? 'text' : 'voice') === name && m.status !== 'na');
     sections[name] = scored.length ? Math.round(scored.reduce((s, m) => s + points[m.status], 0) / scored.length) : null;
   }
   const live = Object.keys(WEIGHTS).filter((k) => sections[k] !== null);
@@ -168,6 +193,7 @@ export function analyze(plan, style, analysis) {
     const silent = timed && !shot.seg.ambient && !words.some((w) => w.start - 0.6 <= at && w.end + 0.6 >= at);
     curve.push({ t: at, risk: r2(Math.min(1, 0.05 + 0.45 * Math.min(1, sinceEvent / 4) + 0.25 * Math.min(1, shot.len / 4.5) + (silent ? 0.25 : 0))) });
   }
+  metrics.sort((a, b) => a.id - b.id);
   return { score, sections, metrics, curve, duration: r2(duration) };
 }
 
@@ -212,6 +238,26 @@ function selftest(style) {
   assert.equal(explainer.metrics.find((m) => m.id === 18).status, 'na');
   assert.equal(explainer.metrics.find((m) => m.id === 8).status, 'good');
   assert.throws(() => analyze({ segments: [] }, style));
+
+  // Silent daily: reading metrics replace the voice ones
+  const card = (text, from, to) => ({ text, from, to });
+  const quiet = { style: 'aesthetic', hook: good.hook, segments: good.segments, texts: [card('decidí empezar este camino', 2, 5.5), card('la motivación es solo una excusa', 8, 12),
+    card('la disciplina primero', 15, 18), card('esto es solo el comienzo', 22, 26)] };
+  const q = analyze(quiet, style);
+  const m = (r, id) => r.metrics.find((x) => x.id === id);
+  assert.deepEqual(Object.keys(q.sections), ['hook', 'pacing', 'text', 'ending']);
+  for (const id of [11, 12, 13]) assert.equal(m(q, id), undefined, `voice metric ${id} is not measured in a silent plan`);
+  for (const id of [20, 21, 22, 23]) assert.equal(m(q, id).status, 'good', `${id}: ${JSON.stringify(m(q, id))}`);
+  assert.equal(m(q, 1).status, 'na');
+  assert.equal(m(q, 15).status, 'good');
+  assert.ok(q.score >= 85, `good silent plan should score high, got ${q.score}`);
+  // too many words for too little time, and too fast to read
+  const rushed = analyze({ ...quiet, texts: [card('la obsesión y la disciplina deben primar sobre todo lo demás', 0.1, 1.5)] }, style);
+  for (const id of [20, 21]) assert.equal(m(rushed, id).status, 'fail', `${id}: ${JSON.stringify(m(rushed, id))}`);
+  assert.equal(m(rushed, 22).status, 'fail'); // one card is not a story
+  assert.equal(m(rushed, 23).status, 'warn'); // a card fighting the hook at frame 0
+  assert.ok(m(rushed, 20).fix && m(rushed, 21).fix);
+  assert.throws(() => analyze({ ...quiet, texts: [card('a', 1, 3), card('b', 2, 4)] }, style), /overlap/);
   console.log('retention selftest: all asserts passed');
 }
 

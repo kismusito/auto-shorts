@@ -22,6 +22,7 @@ export type Segment = {
   ambient?: boolean;
   words?: Word[]; // explainer captions, times relative to the segment's output start
 };
+export type TextCard = { text: string; from: number; to: number }; // seconds of the output timeline
 export type Style = (typeof styles)['aesthetic'];
 export type Plan = {
   format?: 'daily' | 'explainer';
@@ -31,12 +32,24 @@ export type Plan = {
   title?: string;
   segments: Segment[];
   narration?: string;
+  texts?: TextCard[]; // silent daily: the user's own words on screen, no narrator
   music?: { file: string; volume?: number };
   voice?: { file: string; duration: number; words: Word[]; draft?: boolean };
   // Studio preview only: media comes from `assetBase + path` instead of staticFile, and styles.json is passed live
   assetBase?: string;
   styles?: Record<string, Style>;
 };
+
+// No AI narrator: the clips' own sound and the user's words as on-screen cards
+export const isSilent = (plan: Pick<Plan, 'format' | 'narration' | 'texts'>) => plan.format !== 'explainer' && !plan.narration?.trim() && Array.isArray(plan.texts);
+
+// Cards in order, not overlapping, with text, inside the video (one frame of rounding allowed)
+export const validateTexts = (texts: TextCard[], duration: number) =>
+  texts.forEach((c, i) => {
+    if (typeof c?.text !== 'string' || !c.text.trim()) throw new Error(`text card ${i + 1} is empty`);
+    if (!(c.from >= 0 && c.to > c.from && c.to <= duration + 1 / FPS)) throw new Error(`text card ${i + 1} needs 0 ≤ from < to ≤ ${duration.toFixed(2)} s`);
+    if (i && c.from < texts[i - 1].to) throw new Error(`text card ${i + 1} starts before card ${i} ends (overlap or out of order)`);
+  });
 
 export const getStyle = (plan: Plan): Style => (plan.styles ?? (styles as Record<string, Style>))[plan.style] ?? styles.aesthetic;
 
@@ -56,7 +69,7 @@ export const timeline = (plan: Plan) => {
 
 export const planFrames = (plan: Plan) => {
   const video = plan.segments.reduce((sum, seg) => sum + segFrames(seg), 0);
-  const voice = plan.voice && plan.format !== 'explainer' ? Math.ceil((plan.voice.duration + 0.4) * FPS) : 0;
+  const voice = plan.voice && plan.format !== 'explainer' && !isSilent(plan) ? Math.ceil((plan.voice.duration + 0.4) * FPS) : 0;
   return Math.max(30, video, voice);
 };
 
@@ -64,7 +77,7 @@ export const planFrames = (plan: Plan) => {
 export const captionWords = (plan: Plan): Word[] =>
   plan.format === 'explainer'
     ? timeline(plan).flatMap(({ seg, start }) => (seg.words ?? []).map((w) => ({ text: w.text, start: start / FPS + w.start, end: start / FPS + w.end })))
-    : plan.voice?.words ?? [];
+    : isSilent(plan) ? [] : plan.voice?.words ?? [];
 
 const CONNECTOR = /^(\p{L}{1,2}|del|los|las|una|con|por|que|sin|para)$/iu;
 

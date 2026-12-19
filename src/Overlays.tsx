@@ -21,7 +21,7 @@ export const textStyle = (style: Style, size: number): CSSProperties => ({
 });
 
 // Fades in over the first frames and out over the last ones of the enclosing Sequence
-const useFade = (inFrames: number, outFrames: number, from = 0) => {
+export const useFade = (inFrames: number, outFrames: number, from = 0) => {
   const frame = useCurrentFrame();
   const { durationInFrames } = useVideoConfig();
   return Math.min(interpolate(frame, [0, inFrames], [from, 1], clamp), interpolate(frame, [durationInFrames - outFrames, durationInFrames], [1, 0], clamp));

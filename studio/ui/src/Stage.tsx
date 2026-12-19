@@ -72,6 +72,7 @@ export const Stage = ({ detail, styles, rev, render, onUploaded, onSend, onExpor
       <section className="meta">
         {plan.hook?.text && <p><small>Gancho</small> <strong>{plan.hook.text}</strong></p>}
         {plan.narration && <p className="narration">{plan.narration}</p>}
+        {!plan.narration && plan.texts?.length ? <p className="narration">{plan.texts.map((c) => c.text).join(' · ')}</p> : null}
         <div className="row">
           <button type="button" className="primary" onClick={onExport} disabled={!!rendering}>{rendering ? 'Exportando…' : 'Exportar MP4'}</button>
           {rendering && <small role="status">{render.line}</small>}

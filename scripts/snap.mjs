@@ -1,5 +1,6 @@
 // Move the cuts of a daily plan onto the narration: the nearest phrase start within 0.25 s, else the nearest word start within 0.2 s.
-import { FPS, segFrames } from '../src/plan.ts';
+// A silent plan snaps onto the starts of its text cards instead (each card counts as a phrase).
+import { FPS, isSilent, segFrames } from '../src/plan.ts';
 
 const PHRASE = 0.25;
 const WORD = 0.2;
@@ -11,7 +12,7 @@ const nearest = (times, at, reach) => times.filter((x) => Math.abs(x - at) <= re
 // `durations`: clip file -> seconds. Returns new segments. Counts in rendered frames, so rounding neither adds up nor
 // makes a second run move anything.
 export function snapCuts(plan, durations) {
-  const words = plan.voice?.words ?? [];
+  const words = isSilent(plan) ? plan.texts.map((c) => ({ text: `${c.text}.`, start: c.from, end: c.to })) : plan.voice?.words ?? [];
   if (plan.format === 'explainer' || !words.length) return plan.segments;
   const starts = words.map((w) => w.start * FPS);
   const phrases = starts.filter((_, i) => !i || /[.,;:?!…]$/.test(words[i - 1].text) || words[i].start - words[i - 1].end >= 0.4);

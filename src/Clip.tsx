@@ -17,8 +17,8 @@ const focusAt = (box: Box, frame: number) => {
 
 export const Clip: React.FC<{
   seg: Segment; src: string; frames: number; index: number; style: Style;
-  explainer: boolean; punch: boolean; nextTransition?: string;
-}> = ({ seg, src, frames, index, style, explainer, punch, nextTransition }) => {
+  explainer: boolean; silent: boolean; punch: boolean; nextTransition?: string;
+}> = ({ seg, src, frames, index, style, explainer, silent, punch, nextTransition }) => {
   const frame = useCurrentFrame();
   const zoom = seg.zoom ?? (explainer ? 'none' : style.zoomDefault);
   const amount = zoom === 'none' ? 0 : style.zoomAmount;
@@ -37,7 +37,8 @@ export const Clip: React.FC<{
     seg.transition === 'dip' ? interpolate(frame, [0, 3], [1, 0], clamp) : 0,
     nextTransition === 'dip' ? interpolate(frame, [frames - 3, frames], [0, 1], clamp) : 0,
   );
-  const volume = explainer || seg.ambient ? 1 : seg.keepAudio ? 0.25 : 0;
+  // Silent plans: the real sound of every clip is the soundtrack (ambient shots up front) unless keepAudio is false
+  const volume = explainer || seg.ambient ? 1 : silent ? (seg.keepAudio === false ? 0 : 0.6) : seg.keepAudio ? 0.25 : 0;
   const edge = Math.max(0, Math.min(1, frame / 3, (frames - 1 - frame) / 3)); // no click where the sound is cut
   const video = (objectFit: 'cover' | 'contain', sound: number, extra?: React.CSSProperties) => (
     <OffthreadVideo

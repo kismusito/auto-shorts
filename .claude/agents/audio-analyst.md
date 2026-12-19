@@ -20,5 +20,5 @@ Return ONLY this JSON, no prose:
 ```
 - `ambient`: up to 6 candidates for full-volume moments, best first. You cannot hear the audio; infer from loudness, silences and the absence of speech, and set `confidence` honestly (alta only when a scout description or transcript supports it).
 - `speech`: lines the user says, with exact in/out from `words`. `useful` only when short and meaningful.
-- `texture`: ids whose sound can sit at 25% under the narrator. `avoid`: clipped, windy or empty audio.
+- `texture`: ids whose sound works as the quiet soundtrack of the silent daily. `avoid`: clipped, windy or empty audio.
 - For `format: explainer`, also return `"sentences": [{ "id", "from", "to", "text" }]` — complete sentences in order, with silences over 0.4 s and filler trimmed at the edges.

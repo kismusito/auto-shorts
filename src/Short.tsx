@@ -1,8 +1,8 @@
 import { AbsoluteFill, Audio, Sequence, Series, interpolate, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
-import { Captions } from './Captions';
+import { Captions, TextCard } from './Captions';
 import { Clip } from './Clip';
 import { Hook, Label, Look, ProgressBar, SeriesMarker, Title } from './Overlays';
-import { FPS, captionWords, getStyle, hookSeconds, musicGain, timeline, type Plan } from './plan';
+import { FPS, captionWords, getStyle, hookSeconds, isSilent, musicGain, timeline, type Plan } from './plan';
 
 export { FPS, getStyle, planFrames } from './plan';
 export type { Plan, Segment, Style, Word } from './plan';
@@ -15,6 +15,7 @@ export const Short: React.FC<Plan> = (plan) => {
   const style = getStyle(plan);
   const items = timeline(plan);
   const explainer = plan.format === 'explainer';
+  const silent = isSilent(plan);
   const extra = Math.max(0, durationInFrames - items.reduce((sum, it) => sum + it.frames, 0));
   const labels = items.filter((it) => it.seg.label);
   const words = captionWords(plan);
@@ -25,7 +26,7 @@ export const Short: React.FC<Plan> = (plan) => {
         <Series>
           {items.map(({ seg, frames, punch }, i) => (
             <Series.Sequence key={i} durationInFrames={frames + (i === items.length - 1 ? extra : 0)}>
-              <Clip seg={seg} src={asset(plan, seg.clip)} frames={frames} index={i} style={style} explainer={explainer} punch={punch} nextTransition={items[i + 1]?.seg.transition} />
+              <Clip seg={seg} src={asset(plan, seg.clip)} frames={frames} index={i} style={style} explainer={explainer} silent={silent} punch={punch} nextTransition={items[i + 1]?.seg.transition} />
             </Series.Sequence>
           ))}
         </Series>
@@ -37,9 +38,14 @@ export const Short: React.FC<Plan> = (plan) => {
           <Label text={seg.label!} style={style} />
         </Sequence>
       ))}
-      {plan.voice && !explainer && <Audio src={asset(plan, plan.voice.file)} />}
+      {plan.voice && !explainer && !silent && <Audio src={asset(plan, plan.voice.file)} />}
       {plan.music && <Audio src={asset(plan, plan.music.file)} loop volume={Math.min(1, (plan.music.volume ?? 0.12) * musicGain(plan)(frame / FPS)) * musicFade} />}
       {words.length > 0 && <Captions words={words} style={style} />}
+      {silent && plan.texts!.map((c) => (
+        <Sequence key={c.from} from={Math.round(c.from * FPS)} durationInFrames={Math.max(1, Math.round((c.to - c.from) * FPS))} layout="none">
+          <TextCard text={c.text} style={style} />
+        </Sequence>
+      ))}
       {plan.hook?.text ? (
         <Sequence durationInFrames={Math.ceil(hookSeconds(plan.hook.text) * FPS)} layout="none">
           <Hook text={plan.hook.text} style={style} />

@@ -31,7 +31,7 @@ HDR sources (HLG, PQ) are converted to BT.709.
 hash per second, behind `duplicateOf`).
 `frames[].brightness` is the 0–255 luma average at each sheet time (dark frame < 40).
 
-## work/plan.json (written by the director agent; `voice` by `scripts/voice.mjs`)
+## work/plan.json (written by the director agent; `voice` by `scripts/voice.mjs` for legacy narrated plans)
 ```json
 {
   "style": "aesthetic",
@@ -51,7 +51,8 @@ hash per second, behind `duplicateOf`).
     "keepAudio": false,
     "ambient": false
   }],
-  "narration": "Full narrator script in Spanish.",
+  "texts": [{ "text": "decidí empezar este camino", "from": 2.0, "to": 5.5 }],
+  "narration": "legacy: full narrator script in Spanish (absent in silent plans)",
   "music": { "file": "music.mp3", "volume": 0.12 },
   "voice": { "file": "voice.mp3", "duration": 31.2, "words": [{ "text": "Hola", "start": 0.1, "end": 0.4 }] }
 }
@@ -71,14 +72,21 @@ hash per second, behind `duplicateOf`).
   around it. Used when the phone is brought close to the camera.
 - `nupi: true` marks a segment where the Nupi app is on screen; it gets the same gentle, consistent treatment every
   time (focus + subtle highlight). No badge text unless the style sets `nupiChip`.
+- `texts` (silent daily): on-screen cards with the user's own words, `from`/`to` in seconds of the output timeline.
+  They must be in order, non-overlapping, inside the video and non-empty (`retention.mjs` refuses the plan otherwise).
+  Each card shows in the caption style and place, fading in and out over 6 frames. A plan with `texts` and no
+  `narration` is **silent**: no voice, no word captions, `voice` is ignored.
 - `ambient: true`: the clip's own sound plays at full volume (narration should pause there).
   All clip sound fades over 3 frames at the segment's edges.
-- `keepAudio: true`: the clip's own sound at 25% under the narration.
+- `keepAudio: true`: the clip's own sound at 25% under the narration. In a silent plan every clip plays at 60% by
+  default (ambient at 100%); `keepAudio: false` mutes one.
 - `hook.text` is on screen from frame 0 for at least 1.5 s, inside the safe rectangle.
 - `series` renders as a small quiet marker ("día 1"); `episode` is the day. Never a total, goal or countdown.
 - `music.file` is relative to the project's `public/`; omitted when there is no track. `music.volume` is its
   level under speech and `ambient` shots; in gaps of 0.5 s or more it rises to twice that (+6 dB).
-- After the voice is made, `voice.mjs` moves the cuts of a `daily` plan onto phrase or word starts (at most 0.25 s), so
+- Silent plans: `voice.mjs` makes nothing and exits 0; `--snap-only` moves internal cuts onto card starts with the
+  same tolerances. Music, if any, stays at `music.volume` (no ducking: there is no narrator).
+- Legacy narrated plans: after the voice is made, `voice.mjs` moves the cuts of a `daily` plan onto phrase or word starts (at most 0.25 s), so
   `to` values change; `node scripts/voice.mjs <projectDir> --snap-only` does only that. Shots with `focus`, `nupi` or
   `ambient` are never shortened.
 - Safe rectangle for all text on 1080x1920: x 60–960, y 250–1500.
@@ -93,6 +101,9 @@ hash per second, behind `duplicateOf`).
   "duration": 32.4
 }
 ```
+Silent plans have a `text` section instead of `voice` (same 20% weight): metric 14 plus reading metrics 20 (each card
+≥ 0.3 s per word + 0.4 s), 21 (≤ 15 chars/s), 22 (3–6 cards) and 23 (no card in the first 0.3 s under the hook); voice
+metrics 11–13 are absent, 1 and 3 are `na`, and the duration range is 15–45 s.
 `status`: `good | warn | fail | na`. `curve` samples predicted drop-off risk (0–1) every 0.5 s (high where no
 visual event happens for long, where narration is silent, or a shot runs long). Metrics, ranges and weights come
 from `docs/retention-research.md` section 7. A "visual event" is a cut, a transition, a label appearing, a focus
@@ -100,7 +111,9 @@ punch-in, a speed change, or the hook text; caption word pops do not count.
 
 ## Formats
 `plan.format`: `"daily"` (default) or `"explainer"`.
-- `daily`: dense aesthetic montage of the day's clips, AI narrator, captions from `voice.words`.
+- `daily`: dense aesthetic montage of the day's clips, **silent**: the clips' real sound (plus music only if the
+  project has a track) and `texts` cards built only from the user's own words. No AI narrator. Plans that still
+  carry `narration` + `voice` are legacy and keep rendering with the narrator and captions from `voice.words`.
 - `explainer`: the user explains something they do. Fewer, longer shots (2–6 s allowed, max shot 8 s), the user's
   own voice is the main audio (`keepAudio`/`ambient` semantics do not apply: clip audio plays at full volume), no AI
   narrator by default, and captions come from the clips' own speech: each segment may carry

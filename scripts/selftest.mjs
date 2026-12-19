@@ -1,7 +1,11 @@
-// Self-checks for the pure logic: exposure, shake, dHash, caption cards, crop, music level and cut snapping.
+// Self-checks for the pure logic: exposure, shake, dHash, caption cards, crop, music level, cut snapping and silent plans.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { captionCards, cropPosition, musicGain } from '../src/plan.ts';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { captionCards, captionWords, cropPosition, isSilent, musicGain, validateTexts } from '../src/plan.ts';
 import { dHash, duplicates, exposure, jitter } from './prepare.mjs';
 import { snapCuts } from './snap.mjs';
 
@@ -107,5 +111,36 @@ for (let n = 0; n < 300; n++) {
   const segments = Array.from({ length: 20 }, (_, i) => { const from = rand(0, 5); return seg('abc'[i % 3], from, from + rand(0.4, 2), i % 7 === 3 ? { ambient: true } : i % 5 === 1 ? { speed: 2 } : {}); });
   let t = 0;
   snap(segments, Array.from({ length: 60 }, () => { const start = (t += rand(0, 0.2)); return { text: rand(0, 1) > 0.8 ? 'x,' : 'x', start, end: (t += rand(0.1, 0.4)) }; }));
+}
+
+// Silent plans: on-screen cards instead of a narrator
+const card = (text, from, to) => ({ text, from, to });
+const silent = { segments: [seg('a', 0, 1), seg('b', 0, 1), seg('c', 0, 4)], texts: [card('decidí empezar', 1.1, 3), card('esto es solo el comienzo', 3.5, 6)] };
+assert.equal(isSilent(silent), true);
+assert.equal(isSilent({ ...silent, narration: 'hola' }), false); // a narrated plan keeps the narrator
+assert.equal(isSilent({ ...silent, format: 'explainer' }), false);
+assert.equal(isSilent({ segments: silent.segments }), false);
+assert.deepEqual(captionWords({ ...silent, voice: { words: words(['viejo', 0]) } }), []); // a stale voice never shows in a silent plan
+validateTexts(silent.texts, 6);
+for (const bad of [[card('a', 2, 3), card('b', 1, 1.5)], [card('a', 0, 2), card('b', 1.5, 3)], [card('a', 5, 7)], [card(' ', 0, 1)], [card('a', 1, 1)]]) {
+  assert.throws(() => validateTexts(bad, 6));
+}
+// snapping a silent plan moves the cut onto the card start (1.1 s), never the cards
+out = snapCuts(silent, durations);
+near(starts(out)[1], 1.1, 0.034);
+assert.equal(total(out), total(silent.segments));
+
+// voice.mjs on a silent plan: exits 0, makes no voice, touches no network and leaves the plan as it was
+const project = mkdtempSync(join(tmpdir(), 'auto-shorts-silent-'));
+try {
+  mkdirSync(join(project, 'work'));
+  writeFileSync(join(project, 'work/plan.json'), JSON.stringify({ format: 'daily', style: 'aesthetic', ...silent }));
+  const run = spawnSync(process.execPath, ['--import', 'data:text/javascript,globalThis.fetch=()=>{throw new Error("network")}', fileURLToPath(new URL('./voice.mjs', import.meta.url)), project], { encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /silent/i);
+  assert.deepEqual(JSON.parse(readFileSync(join(project, 'work/plan.json'), 'utf8')), { format: 'daily', style: 'aesthetic', ...silent });
+  assert.throws(() => readFileSync(join(project, 'public/voice.mp3')));
+} finally {
+  rmSync(project, { recursive: true, force: true });
 }
 console.log('selftest: all asserts passed');

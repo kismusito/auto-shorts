@@ -1,9 +1,11 @@
 // Narrator for a project's plan.narration -> public/voice.mp3 + word timings in work/plan.json.
 // Then the cuts of a daily plan snap to the narration; `--snap-only` does just that with the voice already in the plan.
 // ElevenLabs when ELEVENLABS_API_KEY is set; otherwise a draft voice with macOS `say` (timings from whisper).
+// Only for legacy narrated plans: a silent daily plan (texts, no narration) has no voice, and --snap-only snaps it to its cards.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { isSilent } from '../src/plan.ts';
 import { whisperWords } from './prepare.mjs';
 import { snapCuts } from './snap.mjs';
 
@@ -14,17 +16,23 @@ if (!process.argv[2] || !existsSync(process.argv[2])) {
 }
 process.chdir(process.argv[2]); // every relative path below is project-local
 const plan = JSON.parse(readFileSync('work/plan.json', 'utf8'));
+const silent = isSilent(plan);
+const snapOnly = process.argv.includes('--snap-only');
+if (silent && !snapOnly) {
+  console.log('Silent plan (the user\'s own words on screen, no narrator): no voice to make.');
+  process.exit(0);
+}
 
 function snapAndSave() {
   const clips = existsSync('work/analysis.json') ? JSON.parse(readFileSync('work/analysis.json', 'utf8')).clips : [];
   const before = plan.segments;
   plan.segments = snapCuts(plan, Object.fromEntries(clips.map((c) => [c.file, c.duration])));
   writeFileSync('work/plan.json', JSON.stringify(plan, null, 2));
-  console.log(`${plan.segments.filter((s, i) => s.to !== before[i].to).length} of ${before.length} shots adjusted to the narration.`);
+  console.log(`${plan.segments.filter((s, i) => s.to !== before[i].to).length} of ${before.length} shots adjusted to the ${silent ? 'text cards' : 'narration'}.`);
 }
 
-if (process.argv.includes('--snap-only')) {
-  if (!plan.voice?.words?.length) {
+if (snapOnly) {
+  if (!silent && !plan.voice?.words?.length) {
     console.error('work/plan.json has no voice timings yet: run voice.mjs without --snap-only first.');
     process.exit(1);
   }

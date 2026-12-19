@@ -89,7 +89,8 @@ Checks: tsc, selftests for pure logic, dia-1 before/after, rendered frames inspe
 User: "en un mundo lleno de IA la gente quiere algo real". Daily videos have no AI voice; on-screen text uses only the
 user's own words; real clip sound plus music the user chooses; AI only edits.
 Earlier the same day: series became a day-by-day journey ("día N", no goal), day 1 = manifesto (commits e8a6582, 996bcfd).
-- [ ] T23 Plan `texts` cards + silent render path (no voice, captions from cards, clip sound up) — route: delegated (multi-file)
-- [ ] T24 Copywriter returns cards cut only from the user's words; director/critic/skills follow the silent format — route: delegated
-- [ ] T25 Retention meter scores silent plans (reading speed, card timing) instead of voice metrics — route: delegated
+- [x] T23 Plan `texts` cards + silent render path (no voice, captions from cards, clip sound up) — route: delegated (multi-file)
+- [x] T24 Copywriter returns cards cut only from the user's words; director/critic/skills follow the silent format — route: delegated
+- [x] T25 Retention meter scores silent plans (reading speed, card timing) instead of voice metrics — route: delegated
 Checks: tsc, `npm test` with new asserts, dia-1 rebuilt from the studio chat and rendered, frames inspected.
+- Phase 5 evidence: tsc and `npm test` pass (parent re-ran); silent test plan scores 92, legacy dia-1 still 90; voice.mjs exits 0 on silent plans without network; rendered frames show hook, "día 1" marker and centered cards. Stock clips are silent, so real clip sound is untested.
