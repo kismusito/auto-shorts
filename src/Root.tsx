@@ -1,7 +1,7 @@
 import { Composition } from 'remotion';
-import { FPS, Plan, Short, planFrames } from './Short';
+import { FPS, Short, planFrames, type Plan } from './Short';
 
-const defaultPlan: Plan = { style: 'vlog', title: 'Auto Shorts', segments: [] };
+const defaultPlan: Plan = { style: 'aesthetic', segments: [] };
 
 export const RemotionRoot: React.FC = () => (
   <Composition

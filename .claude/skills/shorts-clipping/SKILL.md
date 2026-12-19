@@ -1,0 +1,43 @@
+---
+name: shorts-clipping
+description: Rules for choosing moments, pacing and structure when condensing up to ~100 day-in-the-life clips into one vertical short, including the Nupi spotlight. Use when scouting clips or building/editing segments in a plan.
+---
+# Clipping and pacing
+
+Evidence and thresholds: `docs/retention-research.md`. Plan fields: `docs/plan-schema.md`.
+Footage is mostly POV from smart glasses (wide, shaky, hands in frame) plus some iPhone.
+
+## Choosing the moment inside a clip
+- Take the 0.6–1.5 s where the action peaks or completes (pour, lift, door opens, pen touches paper). Start mid-action, cut before the motion settles.
+- Never use the first or last 0.3–0.5 s of a clip (camera settling), dark frames (`frames[].brightness` < 40), heavy shake, or near-duplicates of a shot already used.
+- Prefer shots where the day looks good: light, order, calm, hands doing something. The viewer should want this life.
+
+## Structure for a daily short (25–45 s)
+1. Frame 0 = the most striking or moving shot of the whole day (not the chronological first), with `hook.text` on it.
+2. Cut back to the morning and run the day in order, grouped in 5–8 time blocks (one discreet `label` per block: "6:10", "gym", "oficina"). At least one label every 8 s.
+3. Show 20–40 clips out of ~100. Leave the rest out without regret.
+4. End on the calmest, most satisfying shot, within the last 1.5 s of narration. No outro. Prefer a last shot that matches the first so the video loops.
+
+## Rhythm (gentle but never still)
+- Montage shots 0.6–1.5 s. One or two breathing shots of 2–3.5 s. No shot over 4 s.
+- Something must change on screen at least every 2.5 s: a cut, a `transition`, a `label`, a `focus` punch-in or a `speed` change.
+- Vary it: 3–5 quick shots, then one held shot. Uniform cuts feel flat.
+- Repetitive activity (reps, typing, steps): a burst of 3–6 shots of 0.3–0.6 s.
+- Commute and walking: `speed` 2–6 instead of long shots.
+- Transitions: `cut` by default. `whip` or `dip` only between time blocks. `flash` at most twice. Never aggressive.
+- Unique clips per 10 s: at least 6.
+
+## Nupi spotlight (the user's app — a companion, never an ad)
+- The user brings the phone close to the camera when using Nupi. Mark that segment `nupi: true` and set `focus` to the phone screen box (normalized x, y, w, h) so the edit eases in and highlights it.
+- Hold it 1.2–2.5 s so the screen can be read. Same gentle treatment every episode.
+- Aim for one Nupi moment per episode, two at most. It is never the first shot and never the hook.
+- Never invent, mock or describe a screen that is not in the footage. If no clip shows the phone close up, there is no Nupi moment in that episode.
+- Any other phone close-up (not Nupi) may use `focus` without `nupi`.
+
+## Explainer format
+- Follow the user's speech: keep complete sentences, cut silences longer than 0.4 s and filler, jump-cut between them.
+- Shots of 2–6 s, none over 8 s. Open on the sentence that states the payoff, not on a greeting.
+
+## Brand safety on the phone screen (from the Nupi playbook)
+- If a real bank or other brand logo/name is readable on the phone screen (e.g. Bancolombia, Davivienda, BBVA), do not use that moment: pick another range of the clip or skip it, and tell the user.
+- Reference screenshots of the real app are in `brand/nupi/` — use them only to recognise the app, never as footage.

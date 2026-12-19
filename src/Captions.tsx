@@ -1,0 +1,34 @@
+import { useMemo } from 'react';
+import { spring, useCurrentFrame, useVideoConfig } from 'remotion';
+import { applyCase, textStyle } from './Overlays';
+import { H, SAFE, captionCards, type Style, type Word } from './plan';
+
+export const Captions: React.FC<{ words: Word[]; style: Style }> = ({ words, style }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const t = frame / fps;
+  const cards = useMemo(() => captionCards(words, style), [words, style]);
+  // A card stays up until the next one starts, but at most 0.5s past its last word
+  const idx = cards.findLastIndex((c) => c[0].start <= t);
+  const card = cards[idx];
+  if (!card || t > Math.min(cards[idx + 1]?.[0].start ?? Infinity, card[card.length - 1].end + 0.5)) return null;
+  const active = card.findLastIndex((w) => w.start <= t);
+  const pop = Math.min(0.1, style.zoomAmount * 1.25); // calmer styles pop less
+  return (
+    <div
+      style={{
+        position: 'absolute', top: style.captionY * H, left: SAFE.left, width: SAFE.width, transform: 'translateY(-50%)',
+        display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '0 0.4em', ...textStyle(style, style.captionSize),
+      }}
+    >
+      {card.map((w, i) => {
+        const s = i === active ? spring({ frame: frame - Math.round(w.start * fps), fps, config: { damping: 10, stiffness: 220 } }) : 0;
+        return (
+          <span key={i} style={{ color: i === active ? style.highlightColor : style.captionColor, display: 'inline-block', transform: `scale(${1 + pop * s})` }}>
+            {applyCase(w.text, style)}
+          </span>
+        );
+      })}
+    </div>
+  );
+};

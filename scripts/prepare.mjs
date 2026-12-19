@@ -1,75 +1,168 @@
-// Normalize a project's inbox clips to 1080x1920/30fps, transcribe them and build contact sheets -> work/analysis.json
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+// Normalize a project's inbox clips to 1080x1920/30fps, analyze them (camera, audio, brightness, speech) and build
+// contact sheets -> work/analysis.json. Cached per source (name + size + mtime); --force reprocesses everything.
+import { execFile } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
 
 const MODEL = fileURLToPath(new URL('../models/ggml-small.bin', import.meta.url));
-if (!process.argv[2] || !existsSync(process.argv[2])) {
-  console.error('Usage: node scripts/prepare.mjs <projectDir>   (e.g. projects/demo)');
-  process.exit(1);
-}
-process.chdir(process.argv[2]); // every relative path below is project-local
-const SHEET_FRAMES = 8;
-const run = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-const ffmpeg = (...args) => run('ffmpeg', ['-y', '-loglevel', 'error', ...args]);
-const probe = (file, ...args) => run('ffprobe', ['-v', 'error', ...args, '-of', 'csv=p=0', file]).trim();
+const POOL = 4;
+const EDGE = 0.3; // skip the first/last 0.3 s when sampling sheet frames
+const exec = promisify(execFile);
+const run = (cmd, args) => exec(cmd, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+const round = (n) => +n.toFixed(2);
 
-rmSync('public/clips', { recursive: true, force: true });
-for (const dir of ['public/clips', 'work/audio', 'work/sheets']) mkdirSync(dir, { recursive: true });
-
-const sources = readdirSync('inbox')
-  .filter((f) => /\.(mp4|mov|m4v|webm)$/i.test(f))
-  .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-if (!sources.length) {
-  console.error('No clips in inbox/ (mp4, mov, m4v, webm).');
-  process.exit(1);
-}
-
-const hasDrawtext = /\bdrawtext\b/.test(run('ffmpeg', ['-hide_banner', '-filters']));
-const hasModel = existsSync(MODEL);
-if (!hasModel) console.warn(`! models/ggml-small.bin not found: transcripts will be empty.`);
-
-function transcribe(id, file) {
-  const base = `work/audio/${id}`;
-  try {
-    ffmpeg('-i', file, '-vn', '-ac', '1', '-ar', '16000', `${base}.wav`);
-    run('whisper-cli', ['-m', MODEL, '-l', 'es', '-f', `${base}.wav`, '-oj', '-of', base]);
-    return JSON.parse(readFileSync(`${base}.json`, 'utf8')).transcription
-      .map((t) => ({ from: t.offsets.from / 1000, to: t.offsets.to / 1000, text: t.text.trim() }))
-      .filter((t) => t.text);
-  } catch (err) {
-    console.warn(`! whisper failed on ${id} (${String(err.stderr || err.message).trim().split('\n').pop()}): empty transcript.`);
-    return [];
+// Whisper word-level timestamps (seconds) for a 16 kHz mono wav. One run; sentences are derived from the words.
+export async function whisperWords(wav) {
+  const base = wav.replace(/\.wav$/, '');
+  await run('whisper-cli', ['-m', MODEL, '-l', 'es', '-f', wav, '-ml', '1', '-sow', '-oj', '-of', base, '-np']);
+  const words = [];
+  for (const t of JSON.parse(readFileSync(`${base}.json`, 'utf8')).transcription) {
+    const text = t.text.trim();
+    if (!text || /^\[.*\]$/.test(text)) continue; // empty or [MÚSICA]-style markers
+    const prev = words.at(-1);
+    // A piece without a leading space (or bare punctuation) continues the previous word
+    if (prev && (!t.text.startsWith(' ') || !/[\p{L}\p{N}]/u.test(text))) {
+      prev.text += text;
+      prev.end = t.offsets.to / 1000;
+    } else words.push({ text, start: t.offsets.from / 1000, end: t.offsets.to / 1000 });
   }
+  return words;
 }
 
-function contactSheet(id, file, duration) {
-  const times = Array.from({ length: SHEET_FRAMES }, (_, k) => +(((k + 0.5) * duration) / SHEET_FRAMES).toFixed(2));
-  times.forEach((t, k) => {
-    const stamp = hasDrawtext ? `,drawtext=text='${t}s':x=8:y=8:fontsize=28:fontcolor=white:box=1:boxcolor=black@0.6` : '';
-    ffmpeg('-ss', String(t), '-i', file, '-frames:v', '1', '-vf', `scale=270:-2${stamp}`, `work/sheets/${id}_${k}.jpg`);
-  });
-  ffmpeg('-i', `work/sheets/${id}_%d.jpg`, '-vf', 'tile=4x2', '-frames:v', '1', `work/sheets/${id}.jpg`);
-  times.forEach((_, k) => rmSync(`work/sheets/${id}_${k}.jpg`));
-  return times;
+function sentences(words) {
+  const out = [];
+  let cur = null;
+  for (const w of words) {
+    if (cur && w.start - cur.to > 0.8) cur = null;
+    if (!cur) out.push((cur = { from: w.start, to: w.end, text: w.text }));
+    else Object.assign(cur, { to: w.end, text: `${cur.text} ${w.text}` });
+    if (/[.?!…]$/.test(w.text)) cur = null;
+  }
+  return out;
 }
 
-const clips = sources.map((name, i) => {
-  const id = String(i + 1).padStart(2, '0');
+function cameraOf(tags) {
+  const find = (re) => Object.entries(tags).find(([k]) => re.test(k))?.[1];
+  const make = find(/(^|\.)(make|manufacturer)$/i);
+  const model = find(/(^|\.)model$/i);
+  const all = Object.values(tags).join(' ');
+  const camera = /apple|iphone/i.test(`${make} ${model}`) ? 'iphone' : /\bmeta\b|ray-?ban|stories/i.test(all) ? 'glasses' : 'unknown';
+  return { camera, ...(make && { make }), ...(model && { model }) };
+}
+
+async function processClip(id, name, stat) {
   const src = `inbox/${name}`;
   const out = `public/clips/${id}.mp4`;
-  const hasAudio = probe(src, '-select_streams', 'a', '-show_entries', 'stream=index') !== '';
+  const meta = JSON.parse((await run('ffprobe', ['-v', 'error', '-show_format', '-show_streams', '-of', 'json', src])).stdout);
+  const tags = Object.assign({}, ...meta.streams.map((s) => s.tags), meta.format.tags);
+  const hasAudio = meta.streams.some((s) => s.codec_type === 'audio');
   const silent = hasAudio ? [] : ['-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-map', '0:v:0', '-map', '1:a', '-shortest'];
-  ffmpeg('-i', src, ...silent,
+  await run('ffmpeg', ['-y', '-loglevel', 'error', '-i', src, ...silent,
     '-vf', 'scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30',
     '-c:v', 'libx264', '-crf', '20', '-preset', 'veryfast', '-pix_fmt', 'yuv420p',
-    '-c:a', 'aac', '-ar', '48000', '-ac', '2', out);
-  const duration = +Number(probe(out, '-show_entries', 'format=duration')).toFixed(2);
-  const transcript = hasAudio && hasModel ? transcribe(id, out) : [];
-  const sheetTimes = contactSheet(id, out, duration);
-  console.log(`${id}  ${name}  ${duration}s  audio:${hasAudio ? 'yes' : 'no'}  transcript:${transcript.length} lines`);
-  return { id, source: name, file: `clips/${id}.mp4`, duration, hasAudio, transcript, sheet: `work/sheets/${id}.jpg`, sheetTimes };
-});
+    '-c:a', 'aac', '-ar', '48000', '-ac', '2', out]);
+  const duration = round(Number((await run('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', out])).stdout));
 
-writeFileSync('work/analysis.json', JSON.stringify({ generatedAt: new Date().toISOString(), clips }, null, 2));
-console.log(`\n${clips.length} clips -> work/analysis.json${hasDrawtext ? '' : ' (no drawtext: sheet frame times are in sheetTimes)'}`);
+  // One pass over the normalized clip: contact sheet + per-frame brightness, loudness, silences, whisper wav
+  const n = duration < 4 ? 4 : 8;
+  const span = Math.max(0, duration - 2 * EDGE);
+  const frameNos = [...new Set(Array.from({ length: n }, (_, k) => Math.round((EDGE + ((k + 0.5) * span) / n) * 30)))];
+  const select = frameNos.map((f) => `eq(n\\,${f})`).join('+');
+  const { stdout, stderr } = await run('ffmpeg', ['-y', '-hide_banner', '-nostats', '-i', out, '-filter_complex',
+    `[0:v]select='${select}',signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-,scale=270:-2,tile=4x${n / 4}[v];` +
+    '[0:a]volumedetect,silencedetect=noise=-35dB:d=0.4[a]',
+    '-map', '[v]', '-frames:v', '1', '-update', '1', '-fps_mode', 'passthrough', `work/sheets/${id}.jpg`,
+    '-map', '[a]', '-f', 'null', '-',
+    '-map', '0:a', '-ac', '1', '-ar', '16000', `work/audio/${id}.wav`]);
+  const frames = [...stdout.matchAll(/pts_time:([\d.]+)\s+lavfi\.signalstats\.YAVG=([\d.]+)/g)]
+    .map((m) => ({ t: round(+m[1]), brightness: Math.round(+m[2]) }));
+  const db = (key) => Number(stderr.match(new RegExp(`${key}: (-?[\\d.]+|-inf) dB`))?.[1] ?? -91);
+  const starts = [...stderr.matchAll(/silence_start: (-?[\d.]+)/g)].map((m) => Math.max(0, +m[1]));
+  const ends = [...stderr.matchAll(/silence_end: ([\d.]+)/g)].map((m) => +m[1]);
+  const silences = starts.map((from, i) => ({ from: round(from), to: round(ends[i] ?? duration) }));
+  return {
+    id, source: name, size: stat.size, mtimeMs: stat.mtimeMs, file: `clips/${id}.mp4`, duration,
+    ...cameraOf(tags), recordedAt: (tags.creation_time ?? tags['com.apple.quicktime.creationdate'])?.split(';')[0] ?? null,
+    hasAudio, transcript: [], words: [],
+    audio: { meanDb: db('mean_volume'), maxDb: db('max_volume'), silences },
+    frames, sheet: `work/sheets/${id}.jpg`, sheetTimes: frames.map((f) => f.t),
+  };
+}
+
+async function main() {
+  const [dir, force] = [process.argv.slice(2).find((a) => !a.startsWith('--')), process.argv.includes('--force')];
+  if (!dir || !existsSync(dir)) {
+    console.error('Usage: node scripts/prepare.mjs <projectDir> [--force]   (e.g. projects/demo)');
+    process.exit(1);
+  }
+  process.chdir(dir); // every relative path below is project-local
+  const t0 = Date.now();
+  for (const d of ['public/clips', 'work/audio', 'work/sheets']) mkdirSync(d, { recursive: true });
+
+  const sources = existsSync('inbox')
+    ? readdirSync('inbox').filter((f) => /\.(mp4|mov|m4v|webm)$/i.test(f)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+    : [];
+  if (!sources.length) {
+    console.error('No clips in inbox/ (mp4, mov, m4v, webm).');
+    process.exit(1);
+  }
+  const hasModel = existsSync(MODEL);
+  if (!hasModel) console.warn('! models/ggml-small.bin not found: transcripts will be empty.');
+
+  let previous = [];
+  try { previous = JSON.parse(readFileSync('work/analysis.json', 'utf8')).clips; } catch {}
+  const pad = sources.length >= 100 ? 3 : 2;
+  const clips = new Array(sources.length);
+  const fresh = [];
+  let next = 0;
+  // shortcut: the cache needs the same id, so inserting a clip mid-list reprocesses the ones after it; rename outputs if that hurts
+  const worker = async () => {
+    for (let i = next++; i < sources.length; i = next++) {
+      const name = sources[i];
+      const id = String(i + 1).padStart(pad, '0');
+      const stat = statSync(`inbox/${name}`);
+      const hit = !force && previous.find((c) => c.source === name && c.id === id && c.size === stat.size && c.mtimeMs === stat.mtimeMs);
+      if (hit && existsSync(`public/clips/${id}.mp4`) && existsSync(hit.sheet)) {
+        clips[i] = hit;
+        console.log(`${id}  ${name}  cached`);
+        continue;
+      }
+      try {
+        clips[i] = await processClip(id, name, stat);
+        fresh.push(clips[i]);
+      } catch (err) {
+        console.warn(`! ${id}  ${name}  failed: ${String(err.stderr || err.message).trim().split('\n').pop()}`);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: POOL }, worker));
+
+  // Whisper is heavy: run it one clip at a time, only where there is something to hear
+  for (const clip of fresh.sort((a, b) => a.id.localeCompare(b.id))) {
+    const wav = `work/audio/${clip.id}.wav`;
+    if (hasModel && clip.hasAudio && clip.audio.meanDb >= -50) {
+      try {
+        clip.words = await whisperWords(wav);
+        clip.transcript = sentences(clip.words);
+      } catch (err) {
+        console.warn(`! whisper failed on ${clip.id}: ${String(err.stderr || err.message).trim().split('\n').pop()}`);
+      }
+    }
+    rmSync(wav, { force: true });
+    rmSync(`work/audio/${clip.id}.json`, { force: true });
+    console.log(`${clip.id}  ${clip.source}  ${clip.duration}s  ${clip.camera}  ${clip.audio.meanDb}dB  words:${clip.words.length}`);
+  }
+
+  const done = clips.filter(Boolean);
+  const keep = new Set(done.map((c) => c.id));
+  for (const d of ['public/clips', 'work/sheets']) {
+    for (const f of readdirSync(d)) if (!keep.has(f.replace(/\.\w+$/, ''))) rmSync(`${d}/${f}`); // source disappeared
+  }
+  writeFileSync('work/analysis.json', JSON.stringify({ generatedAt: new Date().toISOString(), clips: done }, null, 2));
+  const total = done.reduce((s, c) => s + c.duration, 0);
+  console.log(`\n${done.length} clips, ${total.toFixed(1)}s total, ${done.length - fresh.length} cached, ${sources.length - done.length} failed, ` +
+    `${((Date.now() - t0) / 1000).toFixed(1)}s elapsed -> work/analysis.json`);
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) await main();

@@ -6,6 +6,7 @@
     "prepare-clips": "node scripts/prepare.mjs",
     "voice": "node scripts/voice.mjs",
     "render": "node scripts/render.mjs",
+    "retention": "node scripts/retention.mjs",
     "studio": "npm run studio:build && node studio/server.mjs",
     "studio:dev": "vite --config studio/ui/vite.config.ts",
     "studio:build": "vite build --config studio/ui/vite.config.ts"

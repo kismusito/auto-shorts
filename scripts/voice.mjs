@@ -1,6 +1,9 @@
-// ElevenLabs TTS for a project's plan.narration -> public/voice.mp3 + word timings in work/plan.json
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+// Narrator for a project's plan.narration -> public/voice.mp3 + word timings in work/plan.json.
+// ElevenLabs when ELEVENLABS_API_KEY is set; otherwise a draft voice with macOS `say` (timings from whisper).
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { whisperWords } from './prepare.mjs';
 
 const root = (file) => fileURLToPath(new URL(`../${file}`, import.meta.url));
 if (!process.argv[2] || !existsSync(process.argv[2])) {
@@ -16,56 +19,101 @@ if (existsSync(root('.env'))) {
   }
 }
 const key = process.env.ELEVENLABS_API_KEY;
-if (!key) {
-  console.error('ELEVENLABS_API_KEY is missing. Copy .env.example to .env and set your ElevenLabs key.');
-  process.exit(1);
-}
-
 const plan = JSON.parse(readFileSync('work/plan.json', 'utf8'));
 const styles = JSON.parse(readFileSync(root('styles.json'), 'utf8'));
-const style = styles[plan.style] ?? styles.vlog;
-if (!plan.narration?.trim()) {
+const style = styles[plan.style] ?? Object.values(styles)[0];
+const narration = plan.narration?.trim();
+if (!narration) {
+  if (plan.format === 'explainer') {
+    console.log('Explainer without narration: the clips carry the voice, nothing to synthesize.');
+    process.exit(0);
+  }
   console.error('work/plan.json has no "narration" text.');
   process.exit(1);
 }
-
-const res = await fetch(
-  `https://api.elevenlabs.io/v1/text-to-speech/${style.voiceId}/with-timestamps?output_format=mp3_44100_128`,
-  {
-    method: 'POST',
-    headers: { 'xi-api-key': key, 'content-type': 'application/json' },
-    body: JSON.stringify({ text: plan.narration, model_id: 'eleven_multilingual_v2', voice_settings: style.voiceSettings }),
-  },
-);
-if (!res.ok) {
-  console.error(`ElevenLabs error ${res.status}: ${await res.text()}`);
-  process.exit(1);
-}
-const { audio_base64, alignment } = await res.json();
 mkdirSync('public', { recursive: true });
-writeFileSync('public/voice.mp3', Buffer.from(audio_base64, 'base64'));
+const run = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+const mediaSeconds = (file) => Number(run('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file]));
 
-const { characters, character_start_times_seconds: starts, character_end_times_seconds: ends } = alignment;
-const words = [];
-let cur = null;
-characters.forEach((ch, i) => {
-  if (/\s/.test(ch)) {
-    cur = null;
-  } else if (cur) {
-    cur.text += ch;
-    cur.end = ends[i];
-  } else {
-    cur = { text: ch, start: starts[i], end: ends[i] };
-    words.push(cur);
+async function elevenLabs() {
+  const res = await fetch(
+    `https://api.elevenlabs.io/v1/text-to-speech/${style.voiceId}/with-timestamps?output_format=mp3_44100_128`,
+    {
+      method: 'POST',
+      headers: { 'xi-api-key': key, 'content-type': 'application/json' },
+      body: JSON.stringify({ text: narration, model_id: 'eleven_multilingual_v2', voice_settings: style.voiceSettings }),
+    },
+  );
+  if (!res.ok) {
+    console.error(`ElevenLabs error ${res.status}: ${await res.text()}`);
+    process.exit(1);
   }
-});
-const duration = ends.at(-1) ?? 0;
+  const { audio_base64, alignment } = await res.json();
+  if (!audio_base64 || !alignment?.characters) {
+    console.error('ElevenLabs returned no audio or alignment.');
+    process.exit(1);
+  }
+  writeFileSync('public/voice.mp3', Buffer.from(audio_base64, 'base64'));
+  const { characters, character_start_times_seconds: starts, character_end_times_seconds: ends } = alignment;
+  const words = [];
+  let cur = null;
+  characters.forEach((ch, i) => {
+    if (/\s/.test(ch)) cur = null;
+    else if (cur) Object.assign(cur, { text: cur.text + ch, end: ends[i] });
+    else words.push((cur = { text: ch, start: starts[i], end: ends[i] }));
+  });
+  return { file: 'voice.mp3', duration: ends.at(-1) ?? 0, words };
+}
 
-plan.voice = { file: 'voice.mp3', duration, words };
+async function draft() {
+  let voices;
+  try {
+    voices = run('say', ['-v', '?']).split('\n').map((l) => l.match(/^(.+?)\s+(es_\w+)\s+#/)).filter(Boolean);
+  } catch {}
+  const pick = voices?.find((v) => v[1].startsWith('Paulina')) ?? voices?.find((v) => v[2] === 'es_MX') ?? voices?.[0];
+  if (!pick) {
+    console.error('ELEVENLABS_API_KEY is missing. Copy .env.example to .env and set your ElevenLabs key.');
+    process.exit(1);
+  }
+  const texts = narration.split(/\s+/);
+  const speak = (rate) => {
+    run('say', ['-v', pick[1], '-r', String(Math.round(rate)), '-o', 'work/voice-draft.aiff', narration]);
+    return mediaSeconds('work/voice-draft.aiff');
+  };
+  // `say -r` is nominal: measure the real pace once and rescale toward 2.8 words/s
+  let rate = 175;
+  let duration = speak(rate);
+  const pace = texts.length / duration;
+  if (pace < 2.6 || pace > 3.0) duration = speak((rate *= 2.8 / pace));
+  run('ffmpeg', ['-y', '-loglevel', 'error', '-i', 'work/voice-draft.aiff', '-b:a', '128k', 'public/voice.mp3']);
+  run('ffmpeg', ['-y', '-loglevel', 'error', '-i', 'work/voice-draft.aiff', '-ac', '1', '-ar', '16000', 'work/voice-draft.wav']);
+
+  // Whisper only supplies timing; caption text always comes from the narration itself
+  let heard = [];
+  try { heard = await whisperWords('work/voice-draft.wav'); } catch {}
+  if (!heard.length) heard = [{ start: 0, end: duration }];
+  const at = (p) => {
+    const w = heard[Math.min(Math.floor(p), heard.length - 1)];
+    return p >= heard.length ? w.end : w.start + (p - Math.floor(p)) * (w.end - w.start);
+  };
+  const ratio = heard.length / texts.length; // 1 when whisper heard every word; otherwise spread proportionally
+  const words = texts.map((text, i) => ({ text, start: +at(i * ratio).toFixed(3), end: +(ratio === 1 ? heard[i].end : at((i + 1) * ratio)).toFixed(3) }));
+  for (const f of ['aiff', 'wav', 'json']) rmSync(`work/voice-draft.${f}`, { force: true });
+  console.log(`! DRAFT VOICE: macOS say (${pick[1]} ${pick[2]}, rate ${Math.round(rate)}). Set ELEVENLABS_API_KEY in .env for the real narrator.`);
+  return { file: 'voice.mp3', duration, words, draft: true };
+}
+
+plan.voice = key ? await elevenLabs() : await draft();
 writeFileSync('work/plan.json', JSON.stringify(plan, null, 2));
 
-const videoLength = plan.segments.reduce((s, seg) => s + (seg.to - seg.from), 0);
-console.log(`voice.mp3: ${duration.toFixed(2)}s, ${words.length} words (voice ${style.voiceId}, style ${plan.style})`);
-if (duration > videoLength) {
-  console.warn(`! Narration (${duration.toFixed(2)}s) is longer than the segments (${videoLength.toFixed(2)}s): the last clip will freeze.`);
+const { duration, words } = plan.voice;
+const videoLength = plan.segments.reduce((s, seg) => s + (seg.to - seg.from) / (seg.speed ?? 1), 0);
+const spoken = (words.at(-1)?.end ?? duration) - (words[0]?.start ?? 0);
+const pace = words.length / Math.max(0.1, spoken);
+console.log(`voice.mp3: ${duration.toFixed(2)}s, ${words.length} words, ${pace.toFixed(2)} words/s (style ${plan.style})`);
+if (pace < 2.6 || pace > 3.0) console.warn(`! Narration pace is ${pace.toFixed(2)} words/s; aim for 2.6-3.0.`);
+const tail = videoLength - (words.at(-1)?.end ?? duration);
+if (Math.abs(tail) > 0.7) {
+  console.warn(`! Narration ends ${Math.abs(tail).toFixed(1)}s ${tail > 0 ? 'before' : 'after'} the video (${videoLength.toFixed(1)}s): ` +
+    (tail > 0 ? 'add narration or trim segments.' : 'trim narration or add segments; the last clip will freeze.'));
 }
