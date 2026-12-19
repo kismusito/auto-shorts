@@ -10,7 +10,7 @@ First read `.claude/skills/shorts-clipping/SKILL.md`.
 
 You are given a project dir and a list of clip ids. For each id:
 1. Read its entry in `<projectDir>/work/analysis.json` (duration, transcript, audio, frames, sheetTimes).
-2. Open `<projectDir>/work/sheets/<id>.jpg` with Read. Frames run left to right, top to bottom, at the seconds in `sheetTimes`. The frames are the final 1080x1920 crop.
+2. Open `<projectDir>/work/sheets/<id>.jpg` with Read. Frames run left to right, top to bottom, at the seconds in `sheetTimes`. Vertical clips show the final 1080x1920 crop; horizontal clips (`width > height` in the analysis) show the whole frame.
 3. Judge only what you can see. If a sheet is unclear, say so; never guess what an app or screen shows.
 
 Return ONLY a JSON array, one object per clip, no prose:
@@ -23,6 +23,7 @@ Return ONLY a JSON array, one object per clip, no prose:
   "aesthetic": 5,
   "motion": "media",
   "moments": [{ "from": 1.2, "to": 2.3, "why": "el chorro cae y sube el vapor" }],
+  "fit": "blur",
   "phoneClose": false,
   "nupi": null,
   "skip": null
@@ -31,6 +32,7 @@ Return ONLY a JSON array, one object per clip, no prose:
 - `what`: one short Spanish phrase. `block`: madrugada | mañana | mediodía | tarde | noche (use `recordedAt` when present, else the light and activity).
 - `quality` 1–5 (sharp, stable, well lit) and `aesthetic` 1–5 (would someone want this life?).
 - `moments`: 1–2 ranges of 0.6–2.5 s inside the clip, away from the first/last 0.4 s, best first.
+- `fit`: only for horizontal clips. `cover` when everything that matters sits in the central third of the frame (the 9:16 crop keeps only that); otherwise `blur`. Omit for vertical clips.
 - `phoneClose`: true when a phone screen fills a large part of the frame.
 - `nupi`: when the phone is close and the Nupi app is on it, `{ "from": s, "to": s, "box": { "x": 0-1, "y": 0-1, "w": 0-1, "h": 0-1 } }` with the screen's box in the frame; compare with the reference images in `brand/nupi/` if that folder exists. If you cannot tell which app it is, set `phoneClose: true`, `nupi: null` and add `"unsure": "phone close, app not identifiable"`.
 - `skip`: a reason when the clip should not be used (dark, shaky, duplicate of another id, nothing happens), else null.

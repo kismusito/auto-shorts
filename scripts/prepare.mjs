@@ -1,4 +1,4 @@
-// Normalize a project's inbox clips to 1080x1920/30fps, analyze them (camera, audio, brightness, speech) and build
+// Normalize a project's inbox clips to 30fps (vertical: 1080x1920; horizontal: whole frame inside 1920x1080), analyze them (camera, audio, brightness, speech) and build
 // contact sheets -> work/analysis.json. Cached per source (name + size + mtime); --force reprocesses everything.
 import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -57,12 +57,21 @@ async function processClip(id, name, stat) {
   const meta = JSON.parse((await run('ffprobe', ['-v', 'error', '-show_format', '-show_streams', '-of', 'json', src])).stdout);
   const tags = Object.assign({}, ...meta.streams.map((s) => s.tags), meta.format.tags);
   const hasAudio = meta.streams.some((s) => s.codec_type === 'audio');
+  // Horizontal sources keep their whole frame so a segment can choose fit "cover" or "blur" at render time
+  const v = meta.streams.find((s) => s.codec_type === 'video');
+  const turned = Math.abs(Number(v.side_data_list?.find((d) => d.rotation !== undefined)?.rotation ?? v.tags?.rotate ?? 0)) % 180 === 90;
+  const horizontal = turned ? v.height > v.width : v.width > v.height;
+  const scale = horizontal
+    ? 'scale=1920:1080:force_original_aspect_ratio=decrease:force_divisible_by=2'
+    : 'scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920';
   const silent = hasAudio ? [] : ['-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-map', '0:v:0', '-map', '1:a', '-shortest'];
   await run('ffmpeg', ['-y', '-loglevel', 'error', '-i', src, ...silent,
-    '-vf', 'scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30',
+    '-vf', `${scale},setsar=1,fps=30`,
     '-c:v', 'libx264', '-crf', '20', '-preset', 'veryfast', '-pix_fmt', 'yuv420p',
     '-c:a', 'aac', '-ar', '48000', '-ac', '2', out]);
-  const duration = round(Number((await run('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', out])).stdout));
+  const probe = JSON.parse((await run('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'format=duration:stream=width,height', '-of', 'json', out])).stdout);
+  const duration = round(Number(probe.format.duration));
+  const { width, height } = probe.streams[0];
 
   // One pass over the normalized clip: contact sheet + per-frame brightness, loudness, silences, whisper wav
   const n = duration < 4 ? 4 : 8;
@@ -70,7 +79,7 @@ async function processClip(id, name, stat) {
   const frameNos = [...new Set(Array.from({ length: n }, (_, k) => Math.round((EDGE + ((k + 0.5) * span) / n) * 30)))];
   const select = frameNos.map((f) => `eq(n\\,${f})`).join('+');
   const { stdout, stderr } = await run('ffmpeg', ['-y', '-hide_banner', '-nostats', '-i', out, '-filter_complex',
-    `[0:v]select='${select}',signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-,scale=270:-2,tile=4x${n / 4}[v];` +
+    `[0:v]select='${select}',signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-,scale=${horizontal ? 480 : 270}:-2,tile=4x${n / 4}[v];` +
     '[0:a]volumedetect,silencedetect=noise=-35dB:d=0.4[a]',
     '-map', '[v]', '-frames:v', '1', '-update', '1', '-fps_mode', 'passthrough', `work/sheets/${id}.jpg`,
     '-map', '[a]', '-f', 'null', '-',
@@ -82,7 +91,7 @@ async function processClip(id, name, stat) {
   const ends = [...stderr.matchAll(/silence_end: ([\d.]+)/g)].map((m) => +m[1]);
   const silences = starts.map((from, i) => ({ from: round(from), to: round(ends[i] ?? duration) }));
   return {
-    id, source: name, size: stat.size, mtimeMs: stat.mtimeMs, file: `clips/${id}.mp4`, duration,
+    id, source: name, size: stat.size, mtimeMs: stat.mtimeMs, file: `clips/${id}.mp4`, duration, width, height,
     ...cameraOf(tags), recordedAt: (tags.creation_time ?? tags['com.apple.quicktime.creationdate'])?.split(';')[0] ?? null,
     hasAudio, transcript: [], words: [],
     audio: { meanDb: db('mean_volume'), maxDb: db('max_volume'), silences },
@@ -122,7 +131,7 @@ async function main() {
       const name = sources[i];
       const id = String(i + 1).padStart(pad, '0');
       const stat = statSync(`inbox/${name}`);
-      const hit = !force && previous.find((c) => c.source === name && c.id === id && c.size === stat.size && c.mtimeMs === stat.mtimeMs);
+      const hit = !force && previous.find((c) => c.width && c.source === name && c.id === id && c.size === stat.size && c.mtimeMs === stat.mtimeMs);
       if (hit && existsSync(`public/clips/${id}.mp4`) && existsSync(hit.sheet)) {
         clips[i] = hit;
         console.log(`${id}  ${name}  cached`);

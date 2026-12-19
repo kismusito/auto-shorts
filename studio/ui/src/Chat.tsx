@@ -1,25 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Entry, Step } from './App';
-
-// Friendly label for a tool step; falls back to the raw summary.
-const label = ({ name, summary }: Step) => {
-  const file = summary.split('/').pop();
-  if (summary.includes('scripts/prepare.mjs')) return 'Preparando clips…';
-  if (summary.includes('scripts/voice.mjs')) return 'Generando voz…';
-  if (summary.includes('scripts/render.mjs')) return 'Exportando video…';
-  if (name === 'Bash' && /^ff(mpeg|probe)\b/.test(summary)) return 'Revisando el video…';
-  if (name === 'Read') return `Leyendo ${summary.replace(/^projects\/[^/]+\//, '')}`;
-  if (name === 'Edit' || name === 'Write') return `Editando ${file}`;
-  if (name === 'Glob' || name === 'Grep') return `Buscando ${summary}`;
-  if (name === 'Agent' || name === 'Task') return `Subagente: ${summary}`;
-  if (name === 'Skill') return `Usando skill ${summary}`;
-  return summary || name;
-};
+import type { Entry } from './App';
+import { Team, stepLabel } from './Team';
 
 export const Chat = ({ chat, running, onSend, onStop }: { chat: Entry[]; running: boolean; onSend: (message: string) => void; onStop: () => void }) => {
   const [draft, setDraft] = useState('');
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => end.current?.scrollIntoView({ block: 'end' }), [chat]);
+  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [chat]); // braces: newer browsers return a promise, which React would call as cleanup
 
   const submit = () => {
     if (!draft.trim() || running) return;
@@ -33,13 +19,15 @@ export const Chat = ({ chat, running, onSend, onStop }: { chat: Entry[]; running
         {chat.length === 0 && <p className="hint">Aquí verás lo que hace el agente. Cuando haya un video, dile qué cambiar.</p>}
         {chat.map((m, i) => {
           const live = running && i === chat.length - 1;
+          const steps = m.steps?.filter((s) => !s.agentId) ?? []; // the director's own steps; subagent steps nest in <Team>
           return (
             <div key={i} className={`bubble ${m.role}`}>
-              {m.steps && m.steps.length > 0 && (
+              {steps.length > 0 && (
                 <ol className="steps">
-                  {m.steps.map((s, k) => <li key={k} className={live && k === m.steps!.length - 1 ? 'current' : ''}>{label(s)}</li>)}
+                  {steps.map((s, k) => <li key={k} className={live && k === steps.length - 1 ? 'current' : ''}>{stepLabel(s)}</li>)}
                 </ol>
               )}
+              {m.team && m.team.length > 0 && <Team team={m.team} steps={m.steps ?? []} />}
               {m.text && <p>{m.text}</p>}
               {m.error && <p className="error">{m.error}</p>}
               {m.stopped && <p className="muted">Detenido.</p>}
@@ -53,7 +41,7 @@ export const Chat = ({ chat, running, onSend, onStop }: { chat: Entry[]; running
         <label htmlFor="chat-input" className="sr-only">Mensaje para el agente</label>
         <textarea
           id="chat-input" rows={3} value={draft} disabled={running}
-          placeholder={running ? 'El agente está trabajando…' : 'Ej.: hazlo más energético, cambia el título…'}
+          placeholder={running ? 'El agente está trabajando…' : 'Ej.: hazlo más lento, cambia el gancho…'}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); } }}
         />

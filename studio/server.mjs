@@ -3,7 +3,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PROJECTS = path.join(ROOT, 'projects');
 const DIST = path.join(ROOT, 'studio/ui/dist');
-const PORT = 4321;
+const PORT = Number(process.env.PORT) || 4321;
 const SLUG = /^[a-z0-9-]+$/;
 const VIDEO = /\.(mp4|mov|m4v|webm)$/i;
 const MAX_UPLOAD = 2 * 1024 ** 3;
@@ -23,8 +23,12 @@ const TYPES = {
 const ALLOWED_TOOLS = [
   'Read', 'Edit', 'Write', 'Glob', 'Grep', 'Task', 'Skill', // Task = subagents (its name in CLI 2.1.x)
   'Bash(node scripts/prepare.mjs:*)', 'Bash(node scripts/voice.mjs:*)', 'Bash(node scripts/render.mjs:*)',
+  'Bash(node scripts/retention.mjs:*)',
   'Bash(ffmpeg:*)', 'Bash(ffprobe:*)',
 ];
+// Live files in work/ and the SSE event each one emits when it changes
+const WATCHED = { 'plan.json': 'plan', 'retention.json': 'retention', 'scout.json': 'scout', 'analysis.json': 'analysis' };
+const FORMATS = ['daily', 'explainer'];
 
 const dirOf = (slug) => path.join(PROJECTS, slug);
 const readJson = (file, fallback = null) => {
@@ -34,6 +38,7 @@ const writeJson = (file, data) => fs.writeFileSync(file, JSON.stringify(data, nu
 const clipsOf = (slug) => {
   try { return fs.readdirSync(path.join(dirOf(slug), 'inbox')).filter((f) => VIDEO.test(f)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })); } catch { return []; }
 };
+const projectOf = (slug) => readJson(path.join(dirOf(slug), 'work/project.json'));
 const send = (res, status, body) => {
   res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
   res.end(JSON.stringify(body));
@@ -47,13 +52,14 @@ function stateOf(slug) {
     const st = { clients: new Set(), agent: null, render: null };
     const work = path.join(dirOf(slug), 'work');
     fs.mkdirSync(work, { recursive: true });
-    let timer;
+    const timers = {};
     fs.watch(work, (_, file) => {
-      if (file !== 'plan.json') return;
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        const plan = readJson(path.join(work, 'plan.json')); // missing or half-written file: skip, the next event retries
-        if (plan) emit(slug, 'plan', plan);
+      const event = WATCHED[file];
+      if (!event) return;
+      clearTimeout(timers[file]);
+      timers[file] = setTimeout(() => {
+        const data = readJson(path.join(work, file)); // missing or half-written file: skip, the next event retries
+        if (data) emit(slug, event, data);
       }, 150);
     });
     live.set(slug, st);
@@ -75,9 +81,10 @@ fs.watch(ROOT, (_, file) => {
 
 // ---- agent turn ----
 const rel = (p) => String(p ?? '').replace(`${ROOT}/`, '');
+const isSubagent = (name) => name === 'Agent' || name === 'Task'; // the tool is `Agent` in CLI 2.1.x, `Task` before
 function summarize(name, input = {}) {
   if (name === 'Bash') return String(input.command ?? '').slice(0, 200);
-  if (name === 'Agent' || name === 'Task') return input.description ?? input.subagent_type ?? 'subagent';
+  if (isSubagent(name)) return input.description ?? input.subagent_type ?? 'subagent';
   if (name === 'Skill') return input.skill ?? 'skill';
   return rel(input.file_path ?? input.path ?? input.pattern ?? '');
 }
@@ -89,18 +96,22 @@ function runAgent(slug, message, resume = true) {
   const sessionFile = path.join(work, 'session.json');
   const sessionId = resume ? readJson(sessionFile)?.sessionId : null;
   const chat = readJson(chatFile, []);
-  if (resume) chat.push({ role: 'user', text: message }, { role: 'agent', text: '', steps: [] });
+  if (resume) chat.push({ role: 'user', text: message }, { role: 'agent', text: '', steps: [], team: [] });
   const turn = chat.at(-1);
   const save = () => writeJson(chatFile, chat);
   const agent = (data) => emit(slug, 'agent', data);
   save();
 
+  const meta = readJson(path.join(work, 'project.json'));
+  const context = meta ? ` Format: ${meta.format}. Series "Un poco mejor", episode ${meta.episode}.` : '';
   // The CLI must use the logged-in Claude subscription, never an API key from the environment.
   const { ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, ...env } = process.env;
   const child = spawn('claude', [
-    '-p', `Studio chat. Project dir: projects/${slug}. ${message}`,
+    '-p', `Studio chat. Project dir: projects/${slug}.${context} ${message}`,
     '--output-format', 'stream-json', '--verbose',
     '--permission-mode', 'acceptEdits', '--permission-prompts', 'none',
+    // Isolation: only this repo's .claude (agents, skills), none of the user's global settings, hooks or MCP servers
+    '--setting-sources', 'project,local', '--strict-mcp-config',
     '--allowedTools', ALLOWED_TOOLS.join(','),
     ...(sessionId ? ['--resume', sessionId] : []),
   ], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -114,16 +125,30 @@ function runAgent(slug, message, resume = true) {
     let ev;
     try { ev = JSON.parse(line); } catch { return; }
     if (ev.session_id && (ev.type === 'result' || ev.subtype === 'init')) writeJson(sessionFile, { sessionId: ev.session_id });
-    if (ev.type === 'assistant' && !ev.parent_tool_use_id) {
-      for (const block of ev.message?.content ?? []) {
-        if (block.type === 'text' && block.text.trim()) {
+    const parent = ev.parent_tool_use_id; // set on everything a subagent does
+    const blocks = Array.isArray(ev.message?.content) ? ev.message.content : [];
+    if (ev.type === 'assistant') {
+      for (const block of blocks) {
+        if (block.type === 'text' && block.text.trim() && !parent) {
           turn.text = block.text;
           agent({ kind: 'text', text: block.text });
+        } else if (block.type === 'tool_use' && isSubagent(block.name) && !parent) {
+          const member = { id: block.id, name: block.input?.subagent_type ?? 'general-purpose', description: block.input?.description ?? '' };
+          turn.team.push(member);
+          agent({ kind: 'agent', ...member });
         } else if (block.type === 'tool_use') {
-          const step = { name: block.name, summary: summarize(block.name, block.input) };
+          const step = { name: block.name, summary: summarize(block.name, block.input), ...(parent && { agentId: parent }) };
           turn.steps.push(step);
           agent({ kind: 'tool', ...step });
         }
+      }
+      save();
+    } else if (ev.type === 'user' && !parent) {
+      for (const block of blocks) {
+        const member = block.type === 'tool_result' && turn.team.find((m) => m.id === block.tool_use_id);
+        if (!member) continue;
+        member.done = true;
+        agent({ kind: 'agentDone', id: member.id, name: member.name });
       }
       save();
     } else if (ev.type === 'result') {
@@ -137,7 +162,7 @@ function runAgent(slug, message, resume = true) {
     const tail = stderr.trim().split('\n').slice(-5).join('\n');
     // A stale session id: forget it and run the same turn once more from scratch.
     const errors = [...(result?.errors ?? []), tail].join('\n').trim();
-    if (sessionId && !child.stopped && code !== 0 && !turn.steps.length && /session|conversation/i.test(errors)) {
+    if (sessionId && !child.stopped && code !== 0 && !turn.steps.length && !turn.team.length && /session|conversation/i.test(errors)) {
       fs.rmSync(sessionFile, { force: true });
       return runAgent(slug, message, false);
     }
@@ -146,6 +171,8 @@ function runAgent(slug, message, resume = true) {
       agent({ kind: 'done', ok: false, stopped: true, text: turn.text });
     } else if (result) {
       if (result.result) turn.text = result.result;
+      // Tool calls the allow-list refused (nobody answers prompts); kept for diagnosis
+      if (result.permission_denials?.length) turn.denied = result.permission_denials.map((d) => `${d.tool_name}: ${summarize(d.tool_name, d.tool_input)}`);
       turn.ok = !result.is_error;
       if (!turn.ok && !turn.text) turn.error = errors || 'The agent turn failed.';
       agent({ kind: 'done', ok: turn.ok, text: turn.text || turn.error });
@@ -249,8 +276,8 @@ async function handle(req, res) {
 
   if (a === 'media' && method === 'GET') {
     if (!SLUG.test(b ?? '') || !fs.existsSync(dirOf(b))) return fail(res, 404, 'unknown project');
-    const sub = parts[2] === 'out' ? 'out' : 'public';
-    return sendFile(req, res, path.join(dirOf(b), sub), parts.slice(sub === 'out' ? 3 : 2).join('/'));
+    const sub = { out: 'out', sheets: 'work/sheets' }[parts[2]];
+    return sendFile(req, res, path.join(dirOf(b), sub ?? 'public'), parts.slice(sub ? 3 : 2).join('/'));
   }
   if (a !== 'api') {
     if (method !== 'GET') return fail(res, 405, 'method not allowed');
@@ -268,7 +295,7 @@ async function handle(req, res) {
         const planFile = path.join(dirOf(d.name), 'work/plan.json');
         const plan = readJson(planFile);
         return {
-          slug: d.name, title: plan?.title || d.name, clips: clipsOf(d.name).length, hasPlan: !!plan,
+          slug: d.name, title: plan?.title || projectOf(d.name)?.name || d.name, clips: clipsOf(d.name).length, hasPlan: !!plan,
           hasVideo: fs.existsSync(path.join(dirOf(d.name), 'out/short.mp4')),
           updatedAt: fs.statSync(plan ? planFile : dirOf(d.name)).mtime.toISOString(),
         };
@@ -277,11 +304,14 @@ async function handle(req, res) {
     return send(res, 200, list);
   }
   if (parts.length === 2 && method === 'POST') {
-    const { name } = await body(req);
+    const { name, format = 'daily' } = await body(req);
+    if (!FORMATS.includes(format)) return fail(res, 400, 'format must be daily or explainer');
     const newSlug = String(name ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
     if (!newSlug) return fail(res, 400, 'name must contain letters or numbers');
     if (fs.existsSync(dirOf(newSlug))) return fail(res, 409, 'project already exists');
+    const episodes = fs.readdirSync(PROJECTS).map((d) => projectOf(d)?.episode ?? 0);
     for (const dir of ['inbox', 'work', 'public', 'out']) fs.mkdirSync(path.join(dirOf(newSlug), dir), { recursive: true });
+    writeJson(path.join(dirOf(newSlug), 'work/project.json'), { name: String(name).trim(), format, episode: Math.max(0, ...episodes) + 1 });
     return send(res, 201, { slug: newSlug });
   }
 
@@ -291,7 +321,8 @@ async function handle(req, res) {
 
   if (!action && method === 'GET') {
     return send(res, 200, {
-      slug, analysis: readJson(path.join(dir, 'work/analysis.json')), plan: readJson(path.join(dir, 'work/plan.json')),
+      slug, project: projectOf(slug), analysis: readJson(path.join(dir, 'work/analysis.json')), plan: readJson(path.join(dir, 'work/plan.json')),
+      retention: readJson(path.join(dir, 'work/retention.json')), scout: readJson(path.join(dir, 'work/scout.json')),
       clips: clipsOf(slug), hasVideo: fs.existsSync(path.join(dir, 'out/short.mp4')),
       chat: readJson(path.join(dir, 'work/chat.json'), []), running: !!st.agent, rendering: !!st.render,
     });
@@ -318,6 +349,11 @@ async function handle(req, res) {
       st.agent.kill();
     }
     return send(res, 200, { ok: true });
+  }
+  if (action === 'retention') {
+    if (!fs.existsSync(path.join(dir, 'work/plan.json'))) return fail(res, 400, 'no plan yet');
+    return execFile('node', ['scripts/retention.mjs', `projects/${slug}`], { cwd: ROOT }, (err, _out, stderr) =>
+      (err ? fail(res, 400, stderr.trim().split('\n').pop() || 'retention meter failed') : send(res, 200, readJson(path.join(dir, 'work/retention.json')))));
   }
   if (action === 'render') {
     if (st.render) return fail(res, 409, 'a render is already running');

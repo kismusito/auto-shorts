@@ -8,7 +8,7 @@ All times in seconds. All paths project-relative. Unknown fields are ignored; ev
 {
   "generatedAt": "ISO",
   "clips": [{
-    "id": "07", "source": "IMG_0412.MOV", "file": "clips/07.mp4", "duration": 6.4,
+    "id": "07", "source": "IMG_0412.MOV", "file": "clips/07.mp4", "duration": 6.4, "width": 1080, "height": 1920,
     "camera": "glasses | iphone | unknown",
     "recordedAt": "ISO or null",
     "hasAudio": true,
@@ -19,6 +19,8 @@ All times in seconds. All paths project-relative. Unknown fields are ignored; ev
   }]
 }
 ```
+`width`/`height` are the normalized clip's size: vertical sources are cover-cropped to 1080x1920; horizontal sources
+(`width > height`) keep their whole frame inside 1920x1080, and their contact sheet shows that whole frame.
 `frames[].brightness` is the 0–255 luma average at each sheet time (dark frame < 40).
 
 ## work/plan.json (written by the director agent; `voice` by `scripts/voice.mjs`)
@@ -32,6 +34,7 @@ All times in seconds. All paths project-relative. Unknown fields are ignored; ev
     "clip": "clips/07.mp4", "from": 1.2, "to": 2.3,
     "speed": 1,
     "zoom": "in | out | none",
+    "fit": "cover | blur",
     "transition": "cut | whip | flash | dip",
     "label": "6:00",
     "focus": { "x": 0.32, "y": 0.40, "w": 0.36, "h": 0.42 },
@@ -45,6 +48,9 @@ All times in seconds. All paths project-relative. Unknown fields are ignored; ev
 }
 ```
 - Segment output length = `(to - from) / speed`. `speed` 0.5–8 (speed ramps for commute/walking).
+- `fit`: `cover` (default) fills the 9:16 frame and crops the rest — a horizontal clip keeps only its central third.
+  `blur` shows the whole frame, centered, over a blurred enlarged copy of itself; use it for horizontal clips unless
+  the subject sits in the central third.
 - `transition` applies at the start of the segment (default `cut`).
 - `focus`: normalized box (0–1, top-left origin) of the region to spotlight inside the 1080x1920 frame. The
   composition eases from the full frame into that box (never upscaling more than 2.2x) and draws a soft highlight

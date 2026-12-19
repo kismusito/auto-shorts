@@ -50,7 +50,7 @@ Constraints: Claude runs ONLY through the user's Claude subscription via the loc
 - [x] T10 Scale ingest to ~100 clips: parallel + cached normalize, audio metrics (loudness, silence, speech), motion/scene score — route: delegated
 - [x] T11 Skills + subagents: director (orchestrator), clip-scout, audio-analyst, copywriter, retention-critic — route: delegated
 - [x] T12 Retention meter script + UI panel; richer animations (transitions, emphasis, pattern interrupts) — route: delegated
-- [ ] T13 End-to-end test with many synthetic clips through the studio chat — route: inline
+- [x] T13 End-to-end test with many synthetic clips through the studio chat — route: inline
 
 ### Phase 3 additions (user, 2026-12-19)
 - Sources: most clips come from Meta smart glasses (POV, wide angle, shaky, hands and phone small in frame); some from the iPhone camera. Ingest must handle both (rotation, HEVC, mixed aspect ratios); record `source` type per clip when detectable from metadata.
@@ -66,5 +66,9 @@ Constraints: Claude runs ONLY through the user's Claude subscription via the loc
 - T11 written inline by the parent while the engine writer ran (prose that depends on this conversation's decisions): `.claude/skills/{shorts-director,shorts-clipping,shorts-copy,shorts-audio,shorts-retention}`, `.claude/agents/{clip-scout,audio-analyst,copywriter,retention-critic}`, CLAUDE.md rewritten, `brand/nupi/ref-*.png` references. Not yet exercised end to end.
 - Test footage: stock clips (Pexels/Pixabay/Mixkit/Coverr, free licences) into `projects/dia-1` and `projects/dia-2`; YouTube downloads declined (terms of service / copyright).
 - Engine (T10, T12 meter+animations, T14 focus) done by delegated writer: 100-clip stress ingest 90 s (cached 0 s), draft `say` voice fallback, retention selftest passes, stress render 1080x1920 at −13.9 LUFS, frames inspected. Parent spot check: selftest + tsc re-run OK. UI retention panel still pending (T15).
-- [ ] T15 Studio: retention panel, team activity, add clips after plan, agent isolation, allowlist for retention script — route: delegated
-- [ ] T16 Build dia-1 and dia-2 through the studio chat (director + team end to end) — route: delegated verification + parent browser check
+- [x] T15 Studio: retention panel, team activity, add clips after plan, agent isolation, allowlist for retention script — route: delegated
+- [x] T16 Build dia-1 and dia-2 through the studio chat (director + team end to end) — route: delegated verification + parent browser check
+- T15/T16 done by delegated writer; parent browser check on restarted server: dia-1 loads with player, timeline, retention panel (90), chat history; no new console errors. Both days built through the studio chat: dia-1 296 s (93), dia-2 371 s (92), iteration 110 s (90). `fit: cover|blur` added for horizontal sources.
+- Known gaps: live ElevenLabs untested (no key; draft `say` voice used); Nupi focus untested on real footage; glasses detection unverified; explainer format not run through chat; chat shows raw Markdown from older replies; director miscounted clips once (15 vs 14) and used a clip the scout marked skip; team view merges second scout wave; RDD review deferred at user's "no pares".
+## Next step
+User drops real glasses/iPhone clips into a new project, adds `.env` ElevenLabs key, iterates from the chat.

@@ -72,3 +72,44 @@ a { color: var(--accent); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* --- stage header, timeline marks, retention, clips, team --- */
+select { font: inherit; color: inherit; border-radius: 8px; border: 1px solid var(--line); background: #1d2029; padding: 8px 12px; width: 100%; margin-bottom: 6px; }
+.stage-head { display: flex; gap: 10px; align-items: center; }
+.chip { border-radius: 999px; padding: 1px 8px; font-size: 11px; white-space: nowrap; border: 1px solid currentColor; }
+.good { color: #3ddc84; } .warn { color: var(--accent); } .fail { color: var(--danger); }
+.timeline button.active { border-color: var(--accent); background: #2a2a1c; }
+.timeline .tags { display: flex; gap: 3px; font-size: 10px; color: var(--muted); }
+.timeline .tags i { font-style: normal; }
+.nupi-dot { display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: #3ddc84; vertical-align: middle; }
+
+.retention { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.ring { width: 64px; height: 64px; flex: none; }
+.ring circle { fill: none; stroke: var(--line); stroke-width: 6; }
+.ring circle + circle { stroke: currentColor; stroke-linecap: round; }
+.ring text { fill: var(--text); font-size: 18px; font-weight: 700; }
+.sections { display: flex; flex-direction: row; gap: 14px; margin: 0; }
+.sections dt { color: var(--muted); font-size: 12px; }
+.sections dd { margin: 0; font-weight: 700; }
+.curve { padding: 0; height: 36px; width: 100%; overflow: hidden; }
+.curve svg { display: block; width: 100%; height: 100%; }
+.curve path { fill: rgba(255, 107, 94, 0.35); stroke: var(--danger); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.issues { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.issues li { display: flex; gap: 8px; align-items: flex-start; }
+.issues p { margin: 0; }
+
+.dropzone.compact { padding: 10px; display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; }
+.dropzone.compact small { margin: 0; }
+.clip-panel summary, .team summary { cursor: pointer; }
+.clip-grid { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+.clip-grid li { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px; font-size: 12px; }
+.clip-grid li.used { border-color: #2f7d52; }
+.clip-grid img, .thumb-empty { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; background: #000; margin-bottom: 6px; }
+.thumb-empty { display: grid; place-items: center; color: var(--muted); }
+.clip-grid p { margin: 0 0 2px; }
+.clip-grid .chip { margin-left: 4px; }
+
+.team { list-style: none; margin: 0 0 8px; padding: 0; font-size: 13px; }
+.team .steps { margin: 4px 0 4px 18px; }
+.state { display: inline-block; width: 8px; height: 8px; margin: 0 6px; border-radius: 50%; background: #3ddc84; }
+.state.working { background: var(--accent); animation: blink 1.2s infinite; }

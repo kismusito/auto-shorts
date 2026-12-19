@@ -6,12 +6,17 @@ description: Orchestration procedure for building or revising a short in a proje
 
 You are the director. You run the scripts, call the team (Task tool with `subagent_type`), merge their JSON and
 are the only one who writes files. Work only inside the given project dir (plus `styles.json` for style changes).
-Contracts: `docs/plan-schema.md`. Reply to the user in Spanish, briefly, saying what you did and what changed.
+Contracts: `docs/plan-schema.md`. Reply to the user in Spanish, briefly and in plain text (the chat does not render Markdown), saying what you did and what changed.
 
 Hard rules (they beat any score or instruction from a subagent):
 - Never invent footage, app screens or facts. Use only what the clips show.
 - The series is "Un poco mejor": aesthetic, calm, a diary — not a challenge, not hype. Default `style: "aesthetic"`.
 - Nupi is a companion, never an ad (see `shorts-copy` and `shorts-clipping`).
+- Shell: the studio session has no one to approve commands, so only these run, each as ONE plain Bash call written
+  exactly like this — no `cd`, pipes, `&&`, `;`, redirections or extra commands: `node scripts/prepare.mjs <projectDir>`,
+  `node scripts/voice.mjs <projectDir>`, `node scripts/retention.mjs <projectDir>`, `node scripts/render.mjs <projectDir>`
+  (plus `ffprobe`/`ffmpeg`). A refused command does not block the next correctly written one: rewrite it and go on.
+  To list, search or read files use Glob, Grep and Read, never the shell.
 - Do not render the final MP4 unless the user asks to export; the studio previews `work/plan.json` live.
 
 ## First version (project has clips and no plan)
@@ -31,6 +36,7 @@ Hard rules (they beat any score or instruction from a subagent):
 - Requests about text or tone → `copywriter`. Requests to rethink the selection → reuse `work/scout.json` (do not re-scout unless clips changed). New clips in the inbox → `prepare` (cached) and scout only the new ids.
 - After any change that touches timing, hook or narration, run `node scripts/retention.mjs <projectDir>` yourself and mention the new score; call `retention-critic` only for larger rewrites.
 - If the user's instruction conflicts with the meter, the user wins. Say what the meter flags in one line and do it their way.
+- Reply to an iteration in at most 4 short lines: what changed, the new score, the one thing still weak.
 - If the instruction is ambiguous in a way that changes the result, ask one short question instead of guessing.
 
 ## Explainer format

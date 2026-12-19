@@ -12,6 +12,10 @@ Footage is mostly POV from smart glasses (wide, shaky, hands in frame) plus some
 - Never use the first or last 0.3–0.5 s of a clip (camera settling), dark frames (`frames[].brightness` < 40), heavy shake, or near-duplicates of a shot already used.
 - Prefer shots where the day looks good: light, order, calm, hands doing something. The viewer should want this life.
 
+## Horizontal clips
+- A clip with `width > height` in `analysis.json` loses two thirds of its frame when cropped to 9:16. Set `fit: "blur"` on its segments (whole frame over a blurred copy of itself) unless the scout marked it `fit: "cover"` because the subject sits in the central third.
+- Do not alternate `cover` and `blur` shot by shot: keep runs of the same fit so the frame does not jump. If most of the day is horizontal, use `blur` for all horizontal clips.
+
 ## Structure for a daily short (25–45 s)
 1. Frame 0 = the most striking or moving shot of the whole day (not the chronological first), with `hook.text` on it.
 2. Cut back to the morning and run the day in order, grouped in 5–8 time blocks (one discreet `label` per block: "6:10", "gym", "oficina"). At least one label every 8 s.

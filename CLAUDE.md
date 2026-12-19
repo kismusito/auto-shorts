@@ -26,6 +26,8 @@ shorts-retention). Messages from the studio start with `Studio chat. Project dir
   preset or to field edits; a look the user wants to reuse becomes a new preset.
 
 ## Commands (all take the project dir)
+From the studio chat nobody can approve a command: run each one as a single plain Bash call exactly as written here
+(no `cd`, pipes, `&&` or redirections), and use Glob/Grep/Read for files.
 - `node scripts/prepare.mjs projects/<slug>` — normalize, transcribe, audio metrics, contact sheets (cached; `--force`).
 - `node scripts/voice.mjs projects/<slug>` — narrator audio + word timings. ElevenLabs when `.env` has
   `ELEVENLABS_API_KEY`; otherwise a draft system voice. Never print or ask for the key.

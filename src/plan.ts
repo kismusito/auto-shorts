@@ -12,6 +12,7 @@ export type Segment = {
   clip: string; from: number; to: number;
   speed?: number;
   zoom?: 'in' | 'out' | 'none';
+  fit?: 'cover' | 'blur'; // blur: whole frame over a blurred copy of itself (horizontal sources)
   transition?: 'cut' | 'whip' | 'flash' | 'dip';
   label?: string;
   focus?: Box;

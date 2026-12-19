@@ -38,6 +38,16 @@ export const Clip: React.FC<{
     nextTransition === 'dip' ? interpolate(frame, [frames - 3, frames], [0, 1], clamp) : 0,
   );
   const volume = explainer || seg.ambient ? 1 : seg.keepAudio ? 0.25 : 0;
+  const video = (objectFit: 'cover' | 'contain', sound: number, extra?: React.CSSProperties) => (
+    <OffthreadVideo
+      src={src}
+      trimBefore={Math.round(seg.from * FPS)}
+      playbackRate={seg.speed ?? 1}
+      muted={sound === 0}
+      volume={sound}
+      style={{ position: 'absolute', width: '100%', height: '100%', objectFit, ...extra }}
+    />
+  );
 
   return (
     <AbsoluteFill>
@@ -49,14 +59,8 @@ export const Clip: React.FC<{
         >
           {/* Holds the last frame when the narration outlasts the clip */}
           <Freeze frame={frames - 1} active={frame >= frames}>
-            <OffthreadVideo
-              src={src}
-              trimBefore={Math.round(seg.from * FPS)}
-              playbackRate={seg.speed ?? 1}
-              muted={volume === 0}
-              volume={volume}
-              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-            />
+            {seg.fit === 'blur' && video('cover', 0, { filter: 'blur(36px) brightness(0.72)', transform: 'scale(1.15)' })}
+            {video(seg.fit === 'blur' ? 'contain' : 'cover', volume)}
           </Freeze>
         </AbsoluteFill>
       </AbsoluteFill>
