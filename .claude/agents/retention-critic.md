@@ -29,4 +29,5 @@ Story check (always, part of `tone`): read the narration aloud in your head. Fla
 clip by clip, if most sentences only describe the picture, if it sounds like a poem or a slogan, if it gives
 orders to the viewer, or if a stranger would not recognise a moment of their own life in it (remove the "yo" lines: it
 must still speak to them), or if the "yo" proof is missing or not backed by the clips, the user's
-speech or the note.
+speech or the note. Exception: when the copywriter returned `needsNote: true`, a thin proof is expected; do not ask
+for a rewrite, report "needs the user's note" so the director asks for it.
