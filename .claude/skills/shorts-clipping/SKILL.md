@@ -18,7 +18,7 @@ Footage is mostly POV from smart glasses (wide, shaky, hands in frame) plus some
 
 ## Structure for a daily short (25–45 s)
 1. Frame 0 = the most striking or moving shot of the whole day (not the chronological first), with `hook.text` on it.
-2. Cut back to the morning and run the day in order, grouped in 5–8 time blocks (one discreet `label` per block: "6:10", "gym", "oficina"). At least one label every 8 s.
+2. The order follows the story the copywriter returns (its beats), not the clock: the day can open on its end and jump in time. Use a discreet `label` ("6:10", "gym") where it helps the viewer follow a time jump.
 3. Show 20–40 clips out of ~100. Leave the rest out without regret.
 4. End on the calmest, most satisfying shot, within the last 1.5 s of narration. No outro. Prefer a last shot that matches the first so the video loops.
 

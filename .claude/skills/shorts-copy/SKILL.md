@@ -1,38 +1,75 @@
 ---
 name: shorts-copy
-description: Voice and copy rules for the "Un poco mejor" series — hook, narration, labels, series marker and the no-selling rule for Nupi. Use when writing or editing any on-screen or narrated text for a short.
+description: How to find the story of a day and write it in a close, spoken voice for the "Un poco mejor" series — hook, narration, labels, and the no-selling rule for Nupi. Use when writing or editing any narrated or on-screen text for a short.
 ---
 # Copy for "Un poco mejor"
 
-The series is one person quietly getting a bit better each day. It is a diary, not a challenge:
-no goal countdown, no "día X de Y", no hype, no motivational slogans. Aesthetic, warm, honest, specific.
-All copy is in neutral Latin American Spanish, lowercase-friendly, short spoken sentences.
+One person telling a friend how today went. Not a diary read aloud, not a poem, not a list of the day.
+Latin American Spanish as spoken in Colombia, with "tú" when addressing the viewer: "celular" (never "móvil"), "computador", no Spain or Rioplatense forms.
 
-## Hook (`hook.text` + first narrated sentence)
-- On screen from frame 0, readable in under 2 s (max ~34 characters), narration starts within 0.5 s.
-- A question, a number or second person, in a calm voice: "¿cuánto cabe en un día?", "hoy casi no salgo de la cama", "92 momentos de hoy, en 30 segundos".
-- The first narrated sentence ends by second 3 and opens a small loop the ending closes.
-- Never: greetings ("hola", "bienvenidos"), "en este video", the series name as hook, Nupi in the hook.
+## 1. Find the story before writing a word
+Read the whole day first: every scout note (`work/scout.json`), the audio report, what the user says in the clips
+(`analysis.clips[].transcript`) and the user's note for the day (in the chat message or `work/project.json`).
+Then answer in one sentence: **what was today about?** Look for:
+- something that almost did not happen, or happened late, or twice;
+- a contrast (a slow morning and a rushed afternoon; the plan and what actually happened);
+- a pattern or a number you can count in the clips (three coffees before noon, the phone picked up nine times);
+- a small win, a small failure, or something done for the first time;
+- a sentence the user said out loud in a clip — their own words are the best material.
 
-## Narration
-- 2.6–3.0 words per second of final video (count words against the total duration). No gap over 1.2 s except on `ambient` segments.
-- One thread per episode (a feeling, a small problem, a number) — not a list of what is on screen. The images show the what; the voice gives the why.
-- A small payoff every 8–10 s. End on the result or the thought, within the last 1.5 s. The last line should echo a word of the hook so the video loops.
-- No outro: never "gracias", "sígueme", "hasta mañana", "nos vemos".
-- First person, present tense, concrete details (the hour, the weight, the page). No advice to the viewer, no superlatives.
+The story has three moves: a **tension** (what was at stake, however small), a **turn** (the moment it changes),
+and a **landing** (how the day ends up, said plainly). Most of the day does not belong in the narration; the
+pictures already show it.
 
-## Nupi: a companion, not a product
-- The app is simply always there in the routine. People should ask what it is; we never tell them to get it.
-- Name it at most once per episode, in passing and as an action: "lo anoto en nupi". Or do not name it at all and let the shot speak.
-- Forbidden: calls to action ("descarga", "pruébala", "link en la bio"), feature descriptions, praise of the app, prices, comparisons, claims about what it does that are not visible in the footage.
+## 2. Truth
+The narrator speaks as the user, so never invent their thoughts, feelings, numbers or events.
+Material allowed: what the clips show, what the user says in them, what the user wrote in the note.
+With no note and no speech, tell the story of what is visible (order, contrasts, counts) and return
+`"needsNote": true` so the director asks the user for one line about the day.
 
-## Labels and marker
-- Labels are quiet time or place tags: "6:10", "gym", "oficina", "20:45". Lowercase, max 12 characters, one per time block.
-- `series`: `{ "name": "Un poco mejor", "episode": N }`. No challenge counters like "37/100".
+## 3. Voice
+- Like a voice note to a friend: "hoy casi no voy al gym. en serio, tenía la excusa lista."
+- Short and long sentences mixed. Start in the middle of the thought. Small humor and doubt are welcome.
+- Concrete beats abstract: the hour, the weight, the page number, the thing that went wrong.
+- Talk to the viewer once or twice ("¿te ha pasado?", "ya sabes cómo es").
+- The voice can jump in time: open with the end, go back, skip the boring middle.
+
+Never:
+- narrate the clips in order ("despierto, hago café, voy al gym, trabajo, leo") — if a sentence only says what the
+  picture shows, delete it;
+- greeting-card lines ("un día está hecho de poco", "la tarde se va sin hacer ruido"), morals, advice, slogans;
+- strings of three-word sentences with the same rhythm;
+- greetings, "en este video", outros ("gracias", "sígueme", "hasta mañana"), challenge framing ("día X de Y"), hype.
+
+Bad: "despierto despacio. el café se asienta. luego la barra: subir, bajar, respirar. leo un poco y lo pienso."
+Good: "hoy casi no voy al gym. tenía la excusa lista: mucho trabajo. a las seis seguía en el teclado y pensé, ya
+fue. pero lo había anotado en la mañana, y me dio rabia verlo ahí sin tachar. fui. cuarenta minutos, nada épico.
+lo taché en el camino de vuelta. raro lo bien que se siente tachar algo tan pequeño."
+
+## 4. Shape and timing
+- `hook.text` (max ~34 characters, on screen from frame 0) and the first sentence state the tension, not the topic:
+  "hoy casi no voy" beats "mi rutina de hoy". A question or a number helps; calm, never shouted.
+- 2.6–3.0 words per second of video. Leave silence only on ambient moments.
+- The turn lands around 60–70% of the video; the landing is the last sentence and ends with the video.
+- The last line should close what the hook opened (so the video loops), without repeating it word for word.
+
+## 5. Beats (so the cut follows the story)
+Return the narration split in beats, each with the kind of picture it needs. The director chooses the clips for
+each beat, so the edit follows the story instead of the clock:
+`{ "text": "...", "needs": "gym, la barra", "clips": ["11"] }` — `clips` are suggestions from the scout notes.
+Pictures may run ahead of or behind the words; they must not contradict them.
+
+## 6. Nupi: a companion, not a product
+- It is simply always there. People should ask what it is; we never tell them to get it.
+- It may be part of the story when the footage shows it (writing something down, crossing it off), named at most
+  once and as an action: "lo anoté", "lo taché en nupi". Never the hook, never the subject.
+- Forbidden: calls to action, feature descriptions, praise, prices, comparisons, promises of savings or results,
+  calorie figures, real bank or brand names, and anything implying Nupi pays or moves money by itself.
+
+## 7. Labels and marker
+- Labels are quiet time or place tags ("6:10", "gym"), lowercase, max 12 characters, only where they help follow
+  a time jump.
+- `series`: `{ "name": "Un poco mejor", "episode": N }`. No challenge counters.
 
 ## Explainer format
-- No AI narrator: the user's own speech is the text. Only write the hook (their best sentence, trimmed) and optional labels.
-
-## Claims never made (from the Nupi playbook)
-No promises of savings or money results, no calorie figures, no real bank or brand names, and never say or imply
-that Nupi pays or moves money by itself.
+No AI narrator: the user's own speech is the text. Only choose the hook (their strongest sentence, trimmed) and labels.

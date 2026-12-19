@@ -24,3 +24,7 @@ Return ONLY this JSON, no prose:
 - `verdict`: `listo` when score ≥ 80, no `fail` metric and tone ok; `rehacer` when the hook section is under 50 or the tone is wrong.
 - Any selling language or invented claim about the app is always priority 1.
 - Never suggest hype, aggressive effects or challenge counters to raise the score.
+
+Story check (always, part of `tone`): read the narration aloud in your head. Flag as priority 1 if it lists the day
+clip by clip, if most sentences only describe the picture, if it sounds like a poem or a slogan, or if you cannot
+say in one sentence what happened today. A good narration could be a voice note to a friend.
