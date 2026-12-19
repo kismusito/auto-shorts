@@ -11,6 +11,10 @@ How to use it:
 - The motivation comes from the example, not from telling the viewer what to do. No slogans, no advice.
 - The landing of each episode answers, in the user's words: why was today still worth it?
 
+## Things the user has said (real material, quote or paraphrase closely)
+- "ir al gym no quería pero fui" — typical shape of a day's story: did not want to, went anyway.
+- The user finds it hard to put this into words; ask small concrete questions (what, when, what excuse), never big ones.
+
 ## Still unknown (ask the user; never fill these in)
 - What is concretely hard for them right now.
 - What they are working towards and why it matters to them.
