@@ -1,4 +1,4 @@
-import styles from '../styles.json';
+import styles from '../styles.json' with { type: 'json' }; // the attribute lets Node scripts import this file too
 
 export const FPS = 30;
 export const W = 1080;
@@ -13,6 +13,7 @@ export type Segment = {
   speed?: number;
   zoom?: 'in' | 'out' | 'none';
   fit?: 'cover' | 'blur'; // blur: whole frame over a blurred copy of itself (horizontal sources)
+  cropX?: number; // 0-1, subject centre in the clip's width; with fit "cover" the crop follows it (default 0.5)
   transition?: 'cut' | 'whip' | 'flash' | 'dip';
   label?: string;
   focus?: Box;
@@ -65,21 +66,53 @@ export const captionWords = (plan: Plan): Word[] =>
     ? timeline(plan).flatMap(({ seg, start }) => (seg.words ?? []).map((w) => ({ text: w.text, start: start / FPS + w.start, end: start / FPS + w.end })))
     : plan.voice?.words ?? [];
 
-// Cards of up to `wordsPerCaption` words that fit two lines and never run past the end of a sentence
-export const captionCards = (words: Word[], style: Style) => {
+const CONNECTOR = /^(\p{L}{1,2}|del|los|las|una|con|por|que|sin|para)$/iu;
+
+// Cards of about `wordsPerCaption` words (one more when it avoids an orphan) that fit two lines. Each sentence is split where
+// it costs least: one-word cards cost most, then running past a comma or a pause, then a long card,
+// a comma after the first word, or ending on "de", "la"...
+export const captionCards = (words: Word[], style: Pick<Style, 'wordsPerCaption' | 'captionSize'>) => {
   const maxChars = 2 * Math.floor(SAFE.width / (style.captionSize * 0.52));
+  const max = style.wordsPerCaption;
+  const ends = (w: Word | undefined, marks: RegExp) => !!w && marks.test(w.text);
+  const cost = (card: Word[], whole: boolean) => {
+    const breaks = card.slice(1).filter((w, i) => w.start - card[i].end >= 0.4 || (i >= 1 && ends(card[i], /[,;:]$/))).length;
+    const last = card[card.length - 1].text;
+    return 1 + breaks * 12 + (card.length === 1 && !whole && max > 1 ? 20 : 0) + (card.length > max ? 1.5 : 0) + (CONNECTOR.test(last) ? 1 : 0) + (card.length > 1 && ends(card[0], /[,;:]$/) ? 1.5 : 0);
+  };
   const cards: Word[][] = [];
-  let cur: Word[] = [];
-  for (const w of words) {
-    const chars = cur.reduce((n, x) => n + x.text.length + 1, 0);
-    if (cur.length && (cur.length >= style.wordsPerCaption || chars + w.text.length > maxChars || /[.?!…]$/.test(cur[cur.length - 1].text))) {
-      cards.push(cur);
-      cur = [];
+  for (let from = 0, to = 0; from < words.length; from = to) {
+    while (!ends(words[to++], /[.?!…]$/) && to < words.length);
+    const sentence = words.slice(from, to);
+    const best: { cost: number; cards: Word[][] }[] = [{ cost: 0, cards: [] }]; // best split of the first n words
+    for (let n = 1; n <= sentence.length; n++) {
+      for (let size = 1; size <= Math.min(n, max + 1); size++) {
+        const card = sentence.slice(n - size, n);
+        if (size > 1 && card.reduce((sum, w) => sum + w.text.length + 1, -1) > maxChars) break;
+        const total = best[n - size].cost + cost(card, sentence.length === 1);
+        if (!best[n] || total < best[n].cost) best[n] = { cost: total, cards: [...best[n - size].cards, card] };
+      }
     }
-    cur.push(w);
+    cards.push(...best[sentence.length].cards);
   }
-  if (cur.length) cards.push(cur);
   return cards;
+};
+
+// object-position that centres `cropX` of the image in the frame and stops at its edges. Percentages resolve against
+// (frame - image), so this holds for any aspect ratio without knowing the clip's size.
+export const cropPosition = (cropX = 0.5) => `clamp(100%, calc(${(cropX * 100).toFixed(2)}% + ${((0.5 - cropX) * W).toFixed(2)}px), 0%) 50%`;
+
+// Music multiplier at t seconds: 1 while someone speaks or an ambient shot plays, up to 2 (+6 dB) elsewhere
+export const musicGain = (plan: Plan) => {
+  const speech = captionWords(plan).map((w) => [w.start, w.end]);
+  const ambient = timeline(plan).filter((it) => it.seg.ambient).map((it) => [it.start / FPS, (it.start + it.frames) / FPS]);
+  const busy: number[][] = [];
+  for (const [from, to] of [...speech, ...ambient].sort((a, b) => a[0] - b[0])) {
+    const prev = busy[busy.length - 1];
+    if (prev && from - prev[1] < 0.5) prev[1] = Math.max(prev[1], to); // too short to rise and come back: no pumping between words
+    else busy.push([from, to]);
+  }
+  return (t: number) => (speech.length ? 2 ** Math.min(1, ...busy.map(([from, to]) => Math.max(0, (from - t) / 0.15, (t - to) / 0.3))) : 1);
 };
 
 export const hookSeconds = (text: string) => Math.max(1.6, text.length / 17);

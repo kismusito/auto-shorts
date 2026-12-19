@@ -9,12 +9,14 @@ Footage is mostly POV from smart glasses (wide, shaky, hands in frame) plus some
 
 ## Choosing the moment inside a clip
 - Take the 0.6–1.5 s where the action peaks or completes (pour, lift, door opens, pen touches paper). Start mid-action, cut before the motion settles.
-- Never use the first or last 0.3–0.5 s of a clip (camera settling), dark frames (`frames[].brightness` < 40), heavy shake, or near-duplicates of a shot already used.
+- Never use the first or last 0.3–0.5 s of a clip (camera settling), dark frames (`frames[].brightness` < 40), or clips with `shake` > 6.
+- `duplicateOf` in `analysis.json` lists near-identical clips. Never use two clips that are duplicates of each other: keep the better one.
 - Prefer shots where the day looks good: light, order, calm, hands doing something. The viewer should want this life.
 
 ## Horizontal clips
-- A clip with `width > height` in `analysis.json` loses two thirds of its frame when cropped to 9:16. Set `fit: "blur"` on its segments (whole frame over a blurred copy of itself) unless the scout marked it `fit: "cover"` because the subject sits in the central third.
-- Do not alternate `cover` and `blur` shot by shot: keep runs of the same fit so the frame does not jump. If most of the day is horizontal, use `blur` for all horizontal clips.
+- A clip with `width > height` in `analysis.json` loses two thirds of its frame when cropped to 9:16. When the subject fits in that vertical slice and the clip is sharp, prefer `fit: "cover"` with the scout's `cropX` (the subject's centre): it fills the screen. Otherwise use `fit: "blur"` (whole frame over a blurred copy of itself).
+- `focus` boxes are measured after the crop: convert the scout's box as `docs/plan-schema.md` explains.
+- Do not alternate `cover` and `blur` shot by shot: keep runs of the same fit so the frame does not jump.
 
 ## Structure for a daily short (25–45 s)
 1. Frame 0 = the most striking or moving shot of the whole day (not the chronological first), with `hook.text` on it.

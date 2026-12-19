@@ -31,6 +31,8 @@ From the studio chat nobody can approve a command: run each one as a single plai
 - `node scripts/prepare.mjs projects/<slug>` — normalize, transcribe, audio metrics, contact sheets (cached; `--force`).
 - `node scripts/voice.mjs projects/<slug>` — narrator audio + word timings. ElevenLabs when `.env` has
   `ELEVENLABS_API_KEY`; otherwise a draft system voice. Never print or ask for the key.
+- `node scripts/voice.mjs projects/<slug> --snap-only` — re-align the cuts to the existing narration, no new voice.
 - `node scripts/retention.mjs projects/<slug>` — retention meter → `work/retention.json`.
 - `node scripts/render.mjs projects/<slug>` — final MP4, loudness-normalized. Only when the user asks to export.
+- `npm test` — self-checks (developer use, Node 22.18+).
 - `npm run studio` — the web studio at http://localhost:4321.

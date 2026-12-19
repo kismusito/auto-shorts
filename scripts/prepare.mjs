@@ -1,5 +1,5 @@
-// Normalize a project's inbox clips to 30fps (vertical: 1080x1920; horizontal: whole frame inside 1920x1080), analyze them (camera, audio, brightness, speech) and build
-// contact sheets -> work/analysis.json. Cached per source (name + size + mtime); --force reprocesses everything.
+// Normalize a project's inbox clips to 30fps BT.709 (vertical: 1080x1920; horizontal: whole frame inside 1920x1080) with a bounded
+// exposure fix and mild stabilisation, analyze them (camera, shake, duplicates, audio, brightness, speech) and build contact sheets -> work/analysis.json. Cached per source (name + size + mtime); --force reprocesses everything.
 import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -51,6 +51,62 @@ function cameraOf(tags) {
   return { camera, ...(make && { make }), ...(model && { model }) };
 }
 
+// eq values from mean luma and luma range (0-1). Anchors and bounds from browser-use/video-use helpers/grade.py (MIT, see
+// THIRD_PARTY.md). Gamma never passes 1.10: more turns night shots milky.
+export function exposure(mean, range) {
+  const ramp = (v, [lo, hi], [a, b]) => +(a + (b - a) * Math.max(0, Math.min(1, (v - lo) / (hi - lo)))).toFixed(3);
+  return {
+    gamma: mean < 0.42 ? ramp(mean, [0.3, 0.42], [1.1, 1.02]) : mean > 0.6 ? 0.97 : 1,
+    contrast: range < 0.65 ? ramp(range, [0.5, 0.65], [1.08, 1.03]) : 1,
+  };
+}
+
+// RMS of the per-frame [x, y] motion around its 9-frame moving mean, so a pan is not shake
+export function jitter(motion) {
+  const sum = motion.reduce((total, m, i) => {
+    const near = motion.slice(Math.max(0, i - 4), i + 5);
+    return total + [0, 1].reduce((s, k) => s + (m[k] - near.reduce((n, v) => n + v[k], 0) / near.length) ** 2, 0);
+  }, 0);
+  return motion.length ? round(Math.sqrt(sum / motion.length)) : 0;
+}
+
+// 64-bit difference hash of every 9x8 gray frame, as hex. Flat frames (black, a blank wall) match anything, so they get none
+export function dHash(gray) {
+  const hashes = [];
+  for (let f = 0; f + 72 <= gray.length; f += 72) {
+    const px = gray.subarray(f, f + 72);
+    if (Math.max(...px) - Math.min(...px) < 16) continue;
+    let bits = 0n;
+    for (let i = 0; i < 72; i++) if (i % 9 < 8) bits = (bits << 1n) | BigInt(px[i] < px[i + 1]);
+    hashes.push(bits.toString(16).padStart(16, '0'));
+  }
+  return hashes;
+}
+
+const hamming = (a, b) => (BigInt(`0x${a}`) ^ BigInt(`0x${b}`)).toString(2).replaceAll('0', '').length;
+export const duplicates = (clip, clips) =>
+  clips.filter((c) => c !== clip && c.hashes.some((a) => clip.hashes.some((b) => hamming(a, b) <= 10))).map((c) => c.id);
+
+// One decode of a clip at 360 px wide: shake always, plus luma statistics and hashes of the source.
+// eof_action=pass keeps a frame for clips shorter than half a second
+const DESHAKE = 'deshake=rx=32:ry=32:contrast=20';
+async function measure(file, id, color = '') {
+  const [log, luma, gray] = ['shake', 'luma', 'gray'].map((ext) => `work/audio/${id}.${ext}`);
+  await run('ffmpeg', ['-y', '-loglevel', 'error', '-i', file, '-filter_complex',
+    `[0:v]fps=30,scale=360:-2${color},format=yuv420p,split=3[a][b][c];[a]${DESHAKE}:filename=${log}[shake];` +
+    `[b]fps=2:eof_action=pass,signalstats,metadata=print:file=${luma}[luma];[c]fps=1:eof_action=pass,scale=9:8:flags=area,format=gray[gray]`,
+    '-map', '[shake]', '-f', 'null', '-', '-map', '[luma]', '-f', 'null', '-', '-map', '[gray]', '-f', 'rawvideo', gray]);
+  const motion = readFileSync(log, 'utf8').trim().split('\n').slice(1).map((l) => l.split(',').map(Number)).map((v) => [v[0], v[3]]);
+  const stats = readFileSync(luma, 'utf8');
+  const mean = (key) => {
+    const values = [...stats.matchAll(new RegExp(`\\.${key}=([\\d.]+)`, 'g'))].map((m) => +m[1]);
+    return values.reduce((a, b) => a + b, 0) / values.length / 255;
+  };
+  const result = { shake: jitter(motion), exposure: exposure(mean('YAVG'), mean('YHIGH') - mean('YLOW')), hashes: dHash(readFileSync(gray)) };
+  for (const f of [log, luma, gray]) rmSync(f);
+  return result;
+}
+
 async function processClip(id, name, stat) {
   const src = `inbox/${name}`;
   const out = `public/clips/${id}.mp4`;
@@ -61,14 +117,26 @@ async function processClip(id, name, stat) {
   const v = meta.streams.find((s) => s.codec_type === 'video');
   const turned = Math.abs(Number(v.side_data_list?.find((d) => d.rotation !== undefined)?.rotation ?? v.tags?.rotate ?? 0)) % 180 === 90;
   const horizontal = turned ? v.height > v.width : v.width > v.height;
+  // HDR (iPhone HLG, or PQ) is tone-mapped to BT.709; left alone it would stay tagged HDR in 8 bits
+  const color = ['arib-std-b67', 'smpte2084'].includes(v.color_transfer)
+    ? ':out_transfer=bt709:out_primaries=bt709:out_color_matrix=bt709:out_range=tv:intent=perceptual' : '';
   const scale = horizontal
-    ? 'scale=1920:1080:force_original_aspect_ratio=decrease:force_divisible_by=2'
-    : 'scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920';
+    ? `scale=1920:1080:force_original_aspect_ratio=decrease:force_divisible_by=2${color}`
+    : `scale=1080:1920:force_original_aspect_ratio=increase${color},crop=1080:1920`;
+  const { shake, exposure: eq, hashes } = await measure(src, id, color);
+  const graded = `${scale},format=yuv420p,eq=gamma=${eq.gamma}:contrast=${eq.contrast},setsar=1,fps=30`;
   const silent = hasAudio ? [] : ['-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-map', '0:v:0', '-map', '1:a', '-shortest'];
-  await run('ffmpeg', ['-y', '-loglevel', 'error', '-i', src, ...silent,
-    '-vf', `${scale},setsar=1,fps=30`,
+  const normalize = (vf) => run('ffmpeg', ['-y', '-loglevel', 'error', '-i', src, ...silent,
+    '-vf', vf,
     '-c:v', 'libx264', '-crf', '20', '-preset', 'veryfast', '-pix_fmt', 'yuv420p',
     '-c:a', 'aac', '-ar', '48000', '-ac', '2', out]);
+  // Mild shake only, and only when it measurably helps: deshake fights moving scenery (a car window) and makes it worse
+  let stabilized = false;
+  if (shake >= 2 && shake <= 6) {
+    await normalize(`${graded},${DESHAKE},crop=iw*0.92:ih*0.92,${scale},setsar=1`);
+    stabilized = (await measure(out, id)).shake < shake * 0.8;
+  }
+  if (!stabilized) await normalize(graded);
   const probe = JSON.parse((await run('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'format=duration:stream=width,height', '-of', 'json', out])).stdout);
   const duration = round(Number(probe.format.duration));
   const { width, height } = probe.streams[0];
@@ -95,7 +163,7 @@ async function processClip(id, name, stat) {
     ...cameraOf(tags), recordedAt: (tags.creation_time ?? tags['com.apple.quicktime.creationdate'])?.split(';')[0] ?? null,
     hasAudio, transcript: [], words: [],
     audio: { meanDb: db('mean_volume'), maxDb: db('max_volume'), silences },
-    frames, sheet: `work/sheets/${id}.jpg`, sheetTimes: frames.map((f) => f.t),
+    shake, stabilized, exposure: eq, hashes, frames, sheet: `work/sheets/${id}.jpg`, sheetTimes: frames.map((f) => f.t),
   };
 }
 
@@ -131,7 +199,7 @@ async function main() {
       const name = sources[i];
       const id = String(i + 1).padStart(pad, '0');
       const stat = statSync(`inbox/${name}`);
-      const hit = !force && previous.find((c) => c.width && c.source === name && c.id === id && c.size === stat.size && c.mtimeMs === stat.mtimeMs);
+      const hit = !force && previous.find((c) => c.hashes && c.source === name && c.id === id && c.size === stat.size && c.mtimeMs === stat.mtimeMs);
       if (hit && existsSync(`public/clips/${id}.mp4`) && existsSync(hit.sheet)) {
         clips[i] = hit;
         console.log(`${id}  ${name}  cached`);
@@ -160,10 +228,11 @@ async function main() {
     }
     rmSync(wav, { force: true });
     rmSync(`work/audio/${clip.id}.json`, { force: true });
-    console.log(`${clip.id}  ${clip.source}  ${clip.duration}s  ${clip.camera}  ${clip.audio.meanDb}dB  words:${clip.words.length}`);
+    console.log(`${clip.id}  ${clip.source}  ${clip.duration}s  ${clip.camera}  shake:${clip.shake}${clip.stabilized ? ' stabilized' : ''}  ${clip.audio.meanDb}dB  words:${clip.words.length}`);
   }
 
   const done = clips.filter(Boolean);
+  for (const clip of done) clip.duplicateOf = duplicates(clip, done);
   const keep = new Set(done.map((c) => c.id));
   for (const d of ['public/clips', 'work/sheets']) {
     for (const f of readdirSync(d)) if (!keep.has(f.replace(/\.\w+$/, ''))) rmSync(`${d}/${f}`); // source disappeared

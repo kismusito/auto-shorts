@@ -11,7 +11,7 @@
     "uppercase": false,
     "lowercase": true,
     "captionSize": 64,
-    "captionY": 0.66,
+    "captionY": 0.7,
     "wordsPerCaption": 3,
     "zoomDefault": "in",
     "zoomAmount": 0.04,

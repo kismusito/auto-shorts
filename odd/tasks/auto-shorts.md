@@ -75,10 +75,12 @@ User drops real glasses/iPhone clips into a new project, adds `.env` ElevenLabs 
 
 ## Phase 4 — Learn from comparable projects, requested 2026-12-19
 Repo: private `kismusito/auto-shorts`. Branch `feat/footage-quality`. Source survey: 15 projects; take ideas or MIT code with attribution, nothing from GPL/AGPL/noncommercial/unlicensed repos.
-- [ ] T17 Colour: HLG/PQ → BT.709 and bounded auto-exposure in `scripts/prepare.mjs` — route: delegated
-- [ ] T18 Cuts snap to narration phrase/word starts after voice synthesis — route: delegated
-- [ ] T19 Caption cards break on phrases, no orphan words — route: delegated
-- [ ] T20 `cropX` subject-aware cover crop for horizontal clips — route: delegated
-- [ ] T21 Shake score, cross-batch duplicates, gentle stabilisation for mild shake — route: delegated
-- [ ] T22 Clip-audio edge fades and music ducking — route: delegated
+- [x] T17 Colour: HLG/PQ → BT.709 and bounded auto-exposure in `scripts/prepare.mjs` — route: delegated
+- [x] T18 Cuts snap to narration phrase/word starts after voice synthesis — route: delegated
+- [x] T19 Caption cards break on phrases, no orphan words — route: delegated
+- [x] T20 `cropX` subject-aware cover crop for horizontal clips — route: delegated
+- [x] T21 Shake score, cross-batch duplicates, gentle stabilisation for mild shake — route: delegated
+- [x] T22 Clip-audio edge fades and music ducking — route: delegated
 Checks: tsc, selftests for pure logic, dia-1 before/after, rendered frames inspected.
+- Phase 4 evidence: tsc and `npm test` pass (parent re-ran); HLG/PQ output now bt709 (synthetic clips); dia-1 cuts on a word start 14→20 of 27, retention 93→93; walking clip shake 3.64→1.87; 100-clip ingest 130 s (old script same day: 130 s). Parent moved aesthetic captions to 0.70 so they clear the picture edge in blur shots, re-rendered dia-1 and inspected 6 frames.
+- Open: real iPhone HDR and glasses footage, ducking with a real track, new scout fields through the studio chat; auto-exposure effect is barely visible.

@@ -3,8 +3,8 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { SAFE, captionCards } from '../src/plan.ts';
 
-const SAFE = { top: 250, bottom: 1500, width: 900 }; // keep in sync with src/plan.ts
 const WEIGHTS = { hook: 0.4, pacing: 0.3, voice: 0.2, ending: 0.1 };
 const SECTION = (id) => (id <= 6 ? 'hook' : id <= 10 || id === 17 || id === 18 ? 'pacing' : id <= 14 ? 'voice' : id <= 16 ? 'ending' : null);
 const SALES = ['descarga', 'descárgala', 'link en la bio', 'enlace en la bio', 'pruébala', 'prueba gratis', 'la mejor app', 'regístrate', 'suscríbete', 'cómprala'];
@@ -19,23 +19,6 @@ const worst = (...s) => (s.includes('fail') ? 'fail' : s.includes('warn') ? 'war
 // good when inside [goodLo, goodHi], fail when past failLo/failHi, warn in between
 const band = (v, { goodLo = -Infinity, goodHi = Infinity, failLo = -Infinity, failHi = Infinity }) =>
   v < failLo || v > failHi ? 'fail' : v >= goodLo && v <= goodHi ? 'good' : 'warn';
-
-// Same card rule as src/plan.ts captionCards
-function captionCards(words, style) {
-  const maxChars = 2 * Math.floor(SAFE.width / (style.captionSize * 0.52));
-  const cards = [];
-  let cur = [];
-  for (const w of words) {
-    const chars = cur.reduce((n, x) => n + x.text.length + 1, 0);
-    if (cur.length && (cur.length >= style.wordsPerCaption || chars + w.text.length > maxChars || /[.?!…]$/.test(cur.at(-1).text))) {
-      cards.push(cur);
-      cur = [];
-    }
-    cur.push(w);
-  }
-  if (cur.length) cards.push(cur);
-  return cards;
-}
 
 export function analyze(plan, style, analysis) {
   if (!Array.isArray(plan?.segments) || !plan.segments.length) throw new Error('plan has no segments');

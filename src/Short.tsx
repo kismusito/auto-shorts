@@ -2,7 +2,7 @@ import { AbsoluteFill, Audio, Sequence, Series, interpolate, staticFile, useCurr
 import { Captions } from './Captions';
 import { Clip } from './Clip';
 import { Hook, Label, Look, ProgressBar, SeriesMarker, Title } from './Overlays';
-import { FPS, captionWords, getStyle, hookSeconds, timeline, type Plan } from './plan';
+import { FPS, captionWords, getStyle, hookSeconds, musicGain, timeline, type Plan } from './plan';
 
 export { FPS, getStyle, planFrames } from './plan';
 export type { Plan, Segment, Style, Word } from './plan';
@@ -38,7 +38,7 @@ export const Short: React.FC<Plan> = (plan) => {
         </Sequence>
       ))}
       {plan.voice && !explainer && <Audio src={asset(plan, plan.voice.file)} />}
-      {plan.music && <Audio src={asset(plan, plan.music.file)} loop volume={(plan.music.volume ?? 0.12) * musicFade} />}
+      {plan.music && <Audio src={asset(plan, plan.music.file)} loop volume={Math.min(1, (plan.music.volume ?? 0.12) * musicGain(plan)(frame / FPS)) * musicFade} />}
       {words.length > 0 && <Captions words={words} style={style} />}
       {plan.hook?.text ? (
         <Sequence durationInFrames={Math.ceil(hookSeconds(plan.hook.text) * FPS)} layout="none">

@@ -1,16 +1,36 @@
 // Narrator for a project's plan.narration -> public/voice.mp3 + word timings in work/plan.json.
+// Then the cuts of a daily plan snap to the narration; `--snap-only` does just that with the voice already in the plan.
 // ElevenLabs when ELEVENLABS_API_KEY is set; otherwise a draft voice with macOS `say` (timings from whisper).
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { whisperWords } from './prepare.mjs';
+import { snapCuts } from './snap.mjs';
 
 const root = (file) => fileURLToPath(new URL(`../${file}`, import.meta.url));
 if (!process.argv[2] || !existsSync(process.argv[2])) {
-  console.error('Usage: node scripts/voice.mjs <projectDir>   (e.g. projects/demo)');
+  console.error('Usage: node scripts/voice.mjs <projectDir> [--snap-only]   (e.g. projects/demo)');
   process.exit(1);
 }
 process.chdir(process.argv[2]); // every relative path below is project-local
+const plan = JSON.parse(readFileSync('work/plan.json', 'utf8'));
+
+function snapAndSave() {
+  const clips = existsSync('work/analysis.json') ? JSON.parse(readFileSync('work/analysis.json', 'utf8')).clips : [];
+  const before = plan.segments;
+  plan.segments = snapCuts(plan, Object.fromEntries(clips.map((c) => [c.file, c.duration])));
+  writeFileSync('work/plan.json', JSON.stringify(plan, null, 2));
+  console.log(`${plan.segments.filter((s, i) => s.to !== before[i].to).length} of ${before.length} shots adjusted to the narration.`);
+}
+
+if (process.argv.includes('--snap-only')) {
+  if (!plan.voice?.words?.length) {
+    console.error('work/plan.json has no voice timings yet: run voice.mjs without --snap-only first.');
+    process.exit(1);
+  }
+  snapAndSave();
+  process.exit(0);
+}
 
 if (existsSync(root('.env'))) {
   for (const line of readFileSync(root('.env'), 'utf8').split('\n')) {
@@ -19,7 +39,6 @@ if (existsSync(root('.env'))) {
   }
 }
 const key = process.env.ELEVENLABS_API_KEY;
-const plan = JSON.parse(readFileSync('work/plan.json', 'utf8'));
 const styles = JSON.parse(readFileSync(root('styles.json'), 'utf8'));
 const style = styles[plan.style] ?? Object.values(styles)[0];
 const narration = plan.narration?.trim();
@@ -104,7 +123,8 @@ async function draft() {
 }
 
 plan.voice = key ? await elevenLabs() : await draft();
-writeFileSync('work/plan.json', JSON.stringify(plan, null, 2));
+writeFileSync('work/plan.json', JSON.stringify(plan, null, 2)); // the paid voice is safe before anything else runs
+snapAndSave();
 
 const { duration, words } = plan.voice;
 const videoLength = plan.segments.reduce((s, seg) => s + (seg.to - seg.from) / (seg.speed ?? 1), 0);

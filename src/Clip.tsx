@@ -1,5 +1,5 @@
 import { AbsoluteFill, Easing, Freeze, OffthreadVideo, interpolate, useCurrentFrame } from 'remotion';
-import { FPS, H, W, type Box, type Segment, type Style } from './plan';
+import { FPS, H, W, cropPosition, type Box, type Segment, type Style } from './plan';
 
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 const MAX_FOCUS = 2.2;
@@ -38,13 +38,14 @@ export const Clip: React.FC<{
     nextTransition === 'dip' ? interpolate(frame, [frames - 3, frames], [0, 1], clamp) : 0,
   );
   const volume = explainer || seg.ambient ? 1 : seg.keepAudio ? 0.25 : 0;
+  const edge = Math.max(0, Math.min(1, frame / 3, (frames - 1 - frame) / 3)); // no click where the sound is cut
   const video = (objectFit: 'cover' | 'contain', sound: number, extra?: React.CSSProperties) => (
     <OffthreadVideo
       src={src}
       trimBefore={Math.round(seg.from * FPS)}
       playbackRate={seg.speed ?? 1}
       muted={sound === 0}
-      volume={sound}
+      volume={sound * edge}
       style={{ position: 'absolute', width: '100%', height: '100%', objectFit, ...extra }}
     />
   );
@@ -60,7 +61,7 @@ export const Clip: React.FC<{
           {/* Holds the last frame when the narration outlasts the clip */}
           <Freeze frame={frames - 1} active={frame >= frames}>
             {seg.fit === 'blur' && video('cover', 0, { filter: 'blur(36px) brightness(0.72)', transform: 'scale(1.15)' })}
-            {video(seg.fit === 'blur' ? 'contain' : 'cover', volume)}
+            {video(seg.fit === 'blur' ? 'contain' : 'cover', volume, seg.fit === 'blur' ? undefined : { objectPosition: cropPosition(seg.cropX) })}
           </Freeze>
         </AbsoluteFill>
       </AbsoluteFill>

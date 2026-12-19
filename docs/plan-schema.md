@@ -14,6 +14,8 @@ All times in seconds. All paths project-relative. Unknown fields are ignored; ev
     "hasAudio": true,
     "transcript": [{ "from": 0.0, "to": 2.1, "text": "..." }],
     "audio": { "meanDb": -24.1, "maxDb": -3.0, "silences": [{ "from": 1.2, "to": 2.0 }] },
+    "shake": 0.9, "stabilized": false, "duplicateOf": ["12"],
+    "exposure": { "gamma": 1.06, "contrast": 1.05 }, "hashes": ["e4e9e9e1e3e1e1e1"],
     "frames": [{ "t": 0.4, "brightness": 112 }],
     "sheet": "work/sheets/07.jpg", "sheetTimes": [0.4, 1.2]
   }]
@@ -21,6 +23,12 @@ All times in seconds. All paths project-relative. Unknown fields are ignored; ev
 ```
 `width`/`height` are the normalized clip's size: vertical sources are cover-cropped to 1080x1920; horizontal sources
 (`width > height`) keep their whole frame inside 1920x1080, and their contact sheet shows that whole frame.
+HDR sources (HLG, PQ) are converted to BT.709.
+`shake` is the source's camera jitter (static 0–1.3, walking about 4, a moving train about 19; avoid > 6).
+`stabilized: true` means the clip had mild shake (2–6) and was steadied, with an 8% crop, because it measurably helped.
+`duplicateOf` lists clips that show nearly the same picture: never use two of them in one short.
+`exposure` is the correction already applied (`eq` gamma/contrast, 1 = untouched). `hashes` is internal (one perceptual
+hash per second, behind `duplicateOf`).
 `frames[].brightness` is the 0–255 luma average at each sheet time (dark frame < 40).
 
 ## work/plan.json (written by the director agent; `voice` by `scripts/voice.mjs`)
@@ -35,6 +43,7 @@ All times in seconds. All paths project-relative. Unknown fields are ignored; ev
     "speed": 1,
     "zoom": "in | out | none",
     "fit": "cover | blur",
+    "cropX": 0.5,
     "transition": "cut | whip | flash | dip",
     "label": "6:00",
     "focus": { "x": 0.32, "y": 0.40, "w": 0.36, "h": 0.42 },
@@ -48,20 +57,30 @@ All times in seconds. All paths project-relative. Unknown fields are ignored; ev
 }
 ```
 - Segment output length = `(to - from) / speed`. `speed` 0.5–8 (speed ramps for commute/walking).
-- `fit`: `cover` (default) fills the 9:16 frame and crops the rest — a horizontal clip keeps only its central third.
-  `blur` shows the whole frame, centered, over a blurred enlarged copy of itself; use it for horizontal clips unless
-  the subject sits in the central third.
+- `fit`: `cover` (default) fills the 9:16 frame and crops the rest — a horizontal 16:9 clip keeps a vertical slice 32% of
+  its width. `blur` shows the whole frame, centered, over a blurred enlarged copy of itself; use it for horizontal clips
+  whose subject does not fit in that slice.
+- `cropX` (0–1, default 0.5): the subject's centre across the clip's width. With `cover` on a horizontal clip the slice
+  is centered there and stops at the frame's edges. No effect on vertical clips or with `blur`.
 - `transition` applies at the start of the segment (default `cut`).
-- `focus`: normalized box (0–1, top-left origin) of the region to spotlight inside the 1080x1920 frame. The
+- `focus`: normalized box (0–1, top-left origin) of the region to spotlight inside the 1080x1920 frame, that
+  is, after the crop. A box measured on a horizontal clip's whole frame (its contact sheet) has to be converted: for 16:9
+  with `cover`, `left = clamp(cropX − 0.158, 0, 0.684)`, `x' = (x − left) / 0.316`, `w' = w / 0.316`, `y` and `h` unchanged;
+  with `blur`, `y' = 0.342 + 0.316·y`, `h' = 0.316·h`, `x` and `w` unchanged. The
   composition eases from the full frame into that box (never upscaling more than 2.2x) and draws a soft highlight
   around it. Used when the phone is brought close to the camera.
 - `nupi: true` marks a segment where the Nupi app is on screen; it gets the same gentle, consistent treatment every
   time (focus + subtle highlight). No badge text unless the style sets `nupiChip`.
 - `ambient: true`: the clip's own sound plays at full volume (narration should pause there).
+  All clip sound fades over 3 frames at the segment's edges.
 - `keepAudio: true`: the clip's own sound at 25% under the narration.
 - `hook.text` is on screen from frame 0 for at least 1.5 s, inside the safe rectangle.
 - `series` renders as a small quiet marker ("Un poco mejor · 01"); never a countdown or challenge counter.
-- `music.file` is relative to the project's `public/`; omitted when there is no track.
+- `music.file` is relative to the project's `public/`; omitted when there is no track. `music.volume` is its
+  level under speech and `ambient` shots; in gaps of 0.5 s or more it rises to twice that (+6 dB).
+- After the voice is made, `voice.mjs` moves the cuts of a `daily` plan onto phrase or word starts (at most 0.25 s), so
+  `to` values change; `node scripts/voice.mjs <projectDir> --snap-only` does only that. Shots with `focus`, `nupi` or
+  `ambient` are never shortened.
 - Safe rectangle for all text on 1080x1920: x 60–960, y 250–1500.
 
 ## work/retention.json (written by `scripts/retention.mjs`)
