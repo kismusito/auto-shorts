@@ -13,6 +13,7 @@ How to use it:
 
 ## Things the user has said (real material, quote or paraphrase closely)
 - "ir al gym no quería pero fui" — typical shape of a day's story: did not want to, went anyway.
+- Excuses that day: "ya estaba muy tarde, o tenía mucho trabajo, aunque yo sabía que podía ir". The honest part — knowing the excuse was not true — is the heart of his stories: he does not paint himself as disciplined, he admits he almost did not.
 - The user finds it hard to put this into words; ask small concrete questions (what, when, what excuse), never big ones.
 
 ## Still unknown (ask the user; never fill these in)
