@@ -1,16 +1,23 @@
 # auto-shorts — operating manual for Claude
 
-The user drops the day's clips into `inbox/` in routine order (sorted by filename). You turn them into a
+Each video is a project in `projects/<slug>/` (`inbox/`, `work/`, `public/`, `out/`). The user drops the
+day's clips into the project's `inbox/` in routine order (sorted by filename). You turn them into a
 vertical 1080x1920 short with cuts, zoom, title, labels, word-by-word captions and an AI narrator.
 Talk to the user in their language (Spanish); code and files stay in English.
 
+Every command takes the project dir and runs from the repo root; every path below is relative to the
+project dir unless it says otherwise. `styles.json`, `.env` and `models/` live at the repo root.
+
 ## Flow
-1. `npm run prepare-clips` — normalizes clips to `public/clips/NN.mp4` (1080x1920, 30fps), transcribes
-   them with whisper (Spanish) and builds one contact sheet per clip → `work/analysis.json`.
+1. `node scripts/prepare.mjs projects/<slug>` — normalizes clips to `public/clips/NN.mp4` (1080x1920, 30fps),
+   transcribes them with whisper (Spanish) and builds one contact sheet per clip → `work/analysis.json`.
 2. **You** write `work/plan.json` (see rules below).
-3. `npm run voice` — ElevenLabs TTS of `narration` → `public/voice.mp3` + word timings in `plan.voice`.
-   Needs `ELEVENLABS_API_KEY` in `.env` (copy `.env.example`). Never print or ask for the key in chat.
-4. `npm run render` — Remotion renders `out/short.mp4`. `npm run studio` opens a live preview.
+3. `node scripts/voice.mjs projects/<slug>` — ElevenLabs TTS of `narration` → `public/voice.mp3` + word timings
+   in `plan.voice`. Needs `ELEVENLABS_API_KEY` in the root `.env` (copy `.env.example`). Never print or ask for
+   the key in chat.
+4. `node scripts/render.mjs projects/<slug>` — Remotion renders `out/short.mp4`.
+
+`npm run studio` opens the web studio (http://localhost:4321): projects, live preview and a chat with you.
 
 ## Before planning
 - Open **every** `work/sheets/NN.jpg` with the Read tool. Each is 8 frames (4x2, left→right, top→bottom)
@@ -31,7 +38,7 @@ Talk to the user in their language (Spanish); code and files stay in English.
 ```
 - `zoom`: `in` | `out` | `none` (omit to use the style default). `keepAudio`: play the clip's own sound
   at 25% under the narration (use it for speech or meaningful sound). `label`: optional short tag.
-- `voice` is written by `npm run voice`; do not hand-edit it. Re-run voice after changing `narration` or `style`.
+- `voice` is written by `scripts/voice.mjs`; do not hand-edit it. Re-run voice after changing `narration` or `style`.
 
 ## Plan rules (unless the user says otherwise)
 - Pick the best moments: action, faces, change of scene; skip shaky, dark or empty frames.
@@ -41,7 +48,7 @@ Talk to the user in their language (Spanish); code and files stay in English.
   The first sentence is a hook (a question, a bold claim, or a promise). Short, spoken sentences.
 - Title: 2–5 words. Labels: times or places ("6:00 AM", "Gym"), not every segment.
 
-## Styles (`styles.json`)
+## Styles (root `styles.json`)
 | preset | feel | voice |
 |---|---|---|
 | `vlog` | casual, white captions, yellow highlight, 3 words, soft zoom | Sebastian |
@@ -56,9 +63,19 @@ Map the user's instruction to a preset or to edits:
 - A new look the user wants to reuse → add a new preset to `styles.json` with every field and set `style` to it.
 
 ## After planning
-1. `npm run voice` (warns if the narration is longer than the video; then trim narration or add segments).
-2. `npm run render`.
+1. Run voice (warns if the narration is longer than the video; then trim narration or add segments).
+2. Run render.
 3. Verify: extract 3 frames, e.g.
-   `ffmpeg -y -loglevel error -ss 1 -i out/short.mp4 -frames:v 1 work/f1.jpg` (also mid and near the end),
-   open them with Read and check title, captions, labels and framing. Fix the plan and re-render if needed.
-4. Tell the user where the video is (`out/short.mp4`) and summarize the cuts in one short list.
+   `ffmpeg -y -loglevel error -ss 1 -i projects/<slug>/out/short.mp4 -frames:v 1 projects/<slug>/work/f1.jpg`
+   (also mid and near the end), open them with Read and check title, captions, labels and framing.
+   Fix the plan and re-render if needed.
+4. Tell the user where the video is (`projects/<slug>/out/short.mp4`) and summarize the cuts in one short list.
+
+## Studio chat
+A message that starts with `Studio chat. Project dir: projects/<slug>.` comes from the web studio.
+- Work only inside that project dir (plus the root `styles.json` for style changes).
+- First pass (clips in `inbox/`, no `work/plan.json`): prepare → open every sheet → write the plan → voice.
+  If the root `.env` is missing, skip voice and say so; the preview works without voice.
+- Do NOT run render unless the user asks to export: the studio previews `work/plan.json` live, so an
+  iteration is just a plan or style edit (re-run voice only when `narration` or the voice style changed).
+- Reply short, in Spanish, saying what changed.

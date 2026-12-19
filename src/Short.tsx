@@ -12,10 +12,14 @@ export type Plan = {
   segments: Segment[];
   narration?: string;
   voice?: { file: string; duration: number; words: Word[] };
+  // Studio preview only: media comes from `assetBase + path` instead of staticFile, and styles.json is passed live
+  assetBase?: string;
+  styles?: Record<string, Style>;
 };
 export type Style = (typeof styles)['vlog'] & { lowercase?: boolean };
 
-export const getStyle = (name: string): Style => (styles as Record<string, Style>)[name] ?? styles.vlog;
+export const getStyle = (plan: Plan): Style => (plan.styles ?? (styles as Record<string, Style>))[plan.style] ?? styles.vlog;
+const asset = (plan: Plan, path: string) => (plan.assetBase ? plan.assetBase + path : staticFile(path));
 const segFrames = (seg: Segment) => Math.max(1, Math.round((seg.to - seg.from) * FPS));
 
 export const planFrames = (plan: Plan) => {
@@ -24,7 +28,7 @@ export const planFrames = (plan: Plan) => {
   return Math.max(30, video, voice);
 };
 
-const Clip: React.FC<{ seg: Segment; frames: number; index: number; style: Style }> = ({ seg, frames, index, style }) => {
+const Clip: React.FC<{ seg: Segment; src: string; frames: number; index: number; style: Style }> = ({ seg, src, frames, index, style }) => {
   const frame = useCurrentFrame();
   const zoom = seg.zoom ?? style.zoomDefault;
   const amount = zoom === 'none' ? 0 : style.zoomAmount;
@@ -39,7 +43,7 @@ const Clip: React.FC<{ seg: Segment; frames: number; index: number; style: Style
         {/* Holds the last frame when the narration outlasts the clip */}
         <Freeze frame={frames - 1} active={frame >= frames}>
           <OffthreadVideo
-            src={staticFile(seg.clip)}
+            src={src}
             trimBefore={start}
             trimAfter={start + frames}
             muted={!seg.keepAudio}
@@ -55,7 +59,7 @@ const Clip: React.FC<{ seg: Segment; frames: number; index: number; style: Style
 
 export const Short: React.FC<Plan> = (plan) => {
   const { durationInFrames } = useVideoConfig();
-  const style = getStyle(plan.style);
+  const style = getStyle(plan);
   const frames = plan.segments.map(segFrames);
   const extra = Math.max(0, durationInFrames - frames.reduce((a, b) => a + b, 0));
   return (
@@ -63,11 +67,11 @@ export const Short: React.FC<Plan> = (plan) => {
       <Series>
         {plan.segments.map((seg, i) => (
           <Series.Sequence key={i} durationInFrames={frames[i] + (i === frames.length - 1 ? extra : 0)}>
-            <Clip seg={seg} frames={frames[i]} index={i} style={style} />
+            <Clip seg={seg} src={asset(plan, seg.clip)} frames={frames[i]} index={i} style={style} />
           </Series.Sequence>
         ))}
       </Series>
-      {plan.voice && <Audio src={staticFile(plan.voice.file)} />}
+      {plan.voice && <Audio src={asset(plan, plan.voice.file)} />}
       {plan.voice && <Captions words={plan.voice.words} style={style} />}
       {plan.title && <Title text={plan.title} style={style} />}
       <ProgressBar color={style.accent} />

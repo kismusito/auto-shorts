@@ -34,3 +34,32 @@ Turn the day's routine clips (dropped in order into `inbox/`) into a vertical 10
 
 ## Next step
 User adds `.env` key, drops real clips, asks for a style.
+
+## Phase 2 — Studio (web UI), requested 2026-12-19
+Objective: local web studio with projects, live preview, visible agent activity, and a chat to iterate on the video.
+Decisions: agent = local `claude -p` (stream-json, resumed per project); preview = `@remotion/player`; server = Node http, no framework; UI = Vite + React.
+- [x] T5 Multi-project layout: `projects/<slug>/{inbox,work,public,out}`; scripts take a project dir — route: delegated
+- [x] T6 Studio server (`studio/server.mjs`): projects, upload, media, plan SSE, chat via claude CLI, render — route: delegated
+- [x] T7 Studio UI (`studio/ui`): project list, player, timeline, activity feed, chat — route: delegated
+- [x] T8 Browser check of the studio — route: inline
+Forecast: ~700 authored lines (over the 400 heuristic; one coherent feature, no remote/PR, single commit per task group).
+
+## Phase 3 — Viral day-in-the-life editor, requested 2026-12-19
+Constraints: Claude runs ONLY through the user's Claude subscription via the local `claude` CLI (never an Anthropic API key; server strips ANTHROPIC_API_KEY from the child env). Up to ~100 short clips per day must fit one TikTok-length short. Attention must never drop.
+- [x] T9 Research clipping / retention / virality strategies (read-only, sourced) — route: delegated explorer
+- [ ] T10 Scale ingest to ~100 clips: parallel + cached normalize, audio metrics (loudness, silence, speech), motion/scene score — route: delegated
+- [ ] T11 Skills + subagents: director (orchestrator), clip-scout, audio-analyst, copywriter, retention-critic — route: delegated
+- [ ] T12 Retention meter script + UI panel; richer animations (transitions, emphasis, pattern interrupts) — route: delegated
+- [ ] T13 End-to-end test with many synthetic clips through the studio chat — route: inline
+
+### Phase 3 additions (user, 2026-12-19)
+- Sources: most clips come from Meta smart glasses (POV, wide angle, shaky, hands and phone small in frame); some from the iPhone camera. Ingest must handle both (rotation, HEVC, mixed aspect ratios); record `source` type per clip when detectable from metadata.
+- Nupi promotion: many clips show the user writing or doing something in the Nupi app. When Nupi is on screen the edit must give it the spotlight: punch-in/crop to the phone screen region (`focus` box per segment), a callout, and Nupi-aware narration. Never invent app screens. Brand references live in `~/Documents/nupi-ads` (see its PLAYBOOK.md); copy only a few reference images into `brand/nupi/` for the clip-scout.
+- [ ] T14 `focus` region support in plan + composition (animated punch-in, spotlight/callout), Nupi detection rules in clip-scout skill — route: delegated
+- Nupi rule confirmed by user (2026-12-19): never invent anything. The user will bring the phone close to the camera; the editor only detects that moment, focuses (punch-in) and highlights the real footage. No generated or mocked app screens, no fabricated claims about the app.
+- T9 done: research saved in `docs/retention-research.md` (sourced, evidence-tagged; thresholds are creator-practice heuristics).
+- Series tone (user, 2026-12-19): NOT a challenge or goal chase. Aesthetic, calm, relatable "becoming better" diary. No countdown-to-goal framing, no hype narration. Episode number is a quiet marker, not a challenge counter. Default style must be an aesthetic one (soft, cinematic); pacing stays dense but gentle (cuts and motion, no aggressive effects). Series name pending.
+- Nupi as companion, not an ad (user, 2026-12-19): the series is the user's own progress; Nupi just accompanies it. Copy rules: no call to action, no "descarga/link en bio/prueba", no feature pitch, no superlatives about the app, never the hook or the subject of the video. Nupi appears as a natural part of the routine: when the phone is brought close, a gentle punch-in and a subtle highlight; narration may name it at most once, in passing ("lo anoto en Nupi"), or not at all. Retention-critic flags any line that sounds like selling.
+- Two formats (user, 2026-12-19): `daily` (aesthetic day montage, AI narrator) and `explainer` (user explains something they do; assumed: user's own voice with captions from their speech, jump cuts on silences). Contract in `docs/plan-schema.md`.
+- T5–T7 done by delegated writer (tsc clean, curl checks, chat + resume verified, subscription-only env). T8 done inline: studio opened in browser, project list, player playback, chat history render, no console errors.
+- Native review (RDD) deferred: user asked not to stop until finished; offer review of the branch at the end.

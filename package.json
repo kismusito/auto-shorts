@@ -5,8 +5,10 @@
   "scripts": {
     "prepare-clips": "node scripts/prepare.mjs",
     "voice": "node scripts/voice.mjs",
-    "render": "remotion render src/index.ts Short out/short.mp4 --props=work/plan.json",
-    "studio": "remotion studio src/index.ts --props=work/plan.json"
+    "render": "node scripts/render.mjs",
+    "studio": "npm run studio:build && node studio/server.mjs",
+    "studio:dev": "vite --config studio/ui/vite.config.ts",
+    "studio:build": "vite build --config studio/ui/vite.config.ts"
   },
   "dependencies": {
     "@remotion/cli": "^4.0.0",
@@ -15,7 +17,10 @@
     "remotion": "^4.0.0"
   },
   "devDependencies": {
+    "@remotion/player": "4.0.549",
     "@types/react": "^19.0.0",
-    "typescript": "^5.0.0"
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^5.0.0",
+    "vite": "^8.4.2"
   }
 }

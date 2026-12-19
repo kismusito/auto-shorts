@@ -1,0 +1,85 @@
+# Contracts: analysis.json, plan.json (v2), retention.json
+
+Shared contract between the scripts, the Remotion composition, the studio UI and the agents.
+All times in seconds. All paths project-relative. Unknown fields are ignored; every v2 field is optional so v1 plans still render.
+
+## work/analysis.json (written by `scripts/prepare.mjs`)
+```json
+{
+  "generatedAt": "ISO",
+  "clips": [{
+    "id": "07", "source": "IMG_0412.MOV", "file": "clips/07.mp4", "duration": 6.4,
+    "camera": "glasses | iphone | unknown",
+    "recordedAt": "ISO or null",
+    "hasAudio": true,
+    "transcript": [{ "from": 0.0, "to": 2.1, "text": "..." }],
+    "audio": { "meanDb": -24.1, "maxDb": -3.0, "silences": [{ "from": 1.2, "to": 2.0 }] },
+    "frames": [{ "t": 0.4, "brightness": 112 }],
+    "sheet": "work/sheets/07.jpg", "sheetTimes": [0.4, 1.2]
+  }]
+}
+```
+`frames[].brightness` is the 0–255 luma average at each sheet time (dark frame < 40).
+
+## work/plan.json (written by the director agent; `voice` by `scripts/voice.mjs`)
+```json
+{
+  "style": "aesthetic",
+  "series": { "name": "Un poco mejor", "episode": 1 },
+  "hook": { "text": "¿Cuánto cabe en un día?" },
+  "title": "optional, legacy title card (avoid: a title card first hurts the hook)",
+  "segments": [{
+    "clip": "clips/07.mp4", "from": 1.2, "to": 2.3,
+    "speed": 1,
+    "zoom": "in | out | none",
+    "transition": "cut | whip | flash | dip",
+    "label": "6:00",
+    "focus": { "x": 0.32, "y": 0.40, "w": 0.36, "h": 0.42 },
+    "nupi": true,
+    "keepAudio": false,
+    "ambient": false
+  }],
+  "narration": "Full narrator script in Spanish.",
+  "music": { "file": "music.mp3", "volume": 0.12 },
+  "voice": { "file": "voice.mp3", "duration": 31.2, "words": [{ "text": "Hola", "start": 0.1, "end": 0.4 }] }
+}
+```
+- Segment output length = `(to - from) / speed`. `speed` 0.5–8 (speed ramps for commute/walking).
+- `transition` applies at the start of the segment (default `cut`).
+- `focus`: normalized box (0–1, top-left origin) of the region to spotlight inside the 1080x1920 frame. The
+  composition eases from the full frame into that box (never upscaling more than 2.2x) and draws a soft highlight
+  around it. Used when the phone is brought close to the camera.
+- `nupi: true` marks a segment where the Nupi app is on screen; it gets the same gentle, consistent treatment every
+  time (focus + subtle highlight). No badge text unless the style sets `nupiChip`.
+- `ambient: true`: the clip's own sound plays at full volume (narration should pause there).
+- `keepAudio: true`: the clip's own sound at 25% under the narration.
+- `hook.text` is on screen from frame 0 for at least 1.5 s, inside the safe rectangle.
+- `series` renders as a small quiet marker ("Un poco mejor · 01"); never a countdown or challenge counter.
+- `music.file` is relative to the project's `public/`; omitted when there is no track.
+- Safe rectangle for all text on 1080x1920: x 60–960, y 250–1500.
+
+## work/retention.json (written by `scripts/retention.mjs`)
+```json
+{
+  "score": 78,
+  "sections": { "hook": 85, "pacing": 70, "voice": 80, "ending": 60 },
+  "metrics": [{ "id": 5, "name": "Time to first cut", "value": 1.9, "unit": "s", "status": "warn", "good": "≤ 1.5 s", "fix": "Shorten the first shot." }],
+  "curve": [{ "t": 0, "risk": 0.1 }],
+  "duration": 32.4
+}
+```
+`status`: `good | warn | fail | na`. `curve` samples predicted drop-off risk (0–1) every 0.5 s (high where no
+visual event happens for long, where narration is silent, or a shot runs long). Metrics, ranges and weights come
+from `docs/retention-research.md` section 7. A "visual event" is a cut, a transition, a label appearing, a focus
+punch-in, a speed change, or the hook text; caption word pops do not count.
+
+## Formats
+`plan.format`: `"daily"` (default) or `"explainer"`.
+- `daily`: dense aesthetic montage of the day's clips, AI narrator, captions from `voice.words`.
+- `explainer`: the user explains something they do. Fewer, longer shots (2–6 s allowed, max shot 8 s), the user's
+  own voice is the main audio (`keepAudio`/`ambient` semantics do not apply: clip audio plays at full volume), no AI
+  narrator by default, and captions come from the clips' own speech: each segment may carry
+  `words: [{ "text": "...", "start": 0.2, "end": 0.5 }]` with times relative to the segment's output start.
+  `analysis.clips[].words` holds whisper word-level timestamps (clip time) to build them from. Dead air and filler
+  between sentences is cut (jump cuts), with punch-in zooms alternating on each cut. Retention thresholds for
+  pacing are relaxed for this format (see retention script).

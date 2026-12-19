@@ -1,10 +1,6 @@
 node_modules/
 models/
-work/
-out/
-public/clips/
-public/voice.mp3
-inbox/*
-!inbox/.gitkeep
+projects/
+studio/ui/dist/
 .env
 .atl/

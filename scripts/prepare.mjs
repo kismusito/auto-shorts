@@ -1,8 +1,14 @@
-// Normalize inbox clips to 1080x1920/30fps, transcribe them and build contact sheets -> work/analysis.json
+// Normalize a project's inbox clips to 1080x1920/30fps, transcribe them and build contact sheets -> work/analysis.json
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
-const MODEL = 'models/ggml-small.bin';
+const MODEL = fileURLToPath(new URL('../models/ggml-small.bin', import.meta.url));
+if (!process.argv[2] || !existsSync(process.argv[2])) {
+  console.error('Usage: node scripts/prepare.mjs <projectDir>   (e.g. projects/demo)');
+  process.exit(1);
+}
+process.chdir(process.argv[2]); // every relative path below is project-local
 const SHEET_FRAMES = 8;
 const run = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 const ffmpeg = (...args) => run('ffmpeg', ['-y', '-loglevel', 'error', ...args]);
@@ -21,7 +27,7 @@ if (!sources.length) {
 
 const hasDrawtext = /\bdrawtext\b/.test(run('ffmpeg', ['-hide_banner', '-filters']));
 const hasModel = existsSync(MODEL);
-if (!hasModel) console.warn(`! ${MODEL} not found: transcripts will be empty.`);
+if (!hasModel) console.warn(`! models/ggml-small.bin not found: transcripts will be empty.`);
 
 function transcribe(id, file) {
   const base = `work/audio/${id}`;
