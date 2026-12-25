@@ -118,6 +118,7 @@ punch-in, a speed change, or the hook text; caption word pops do not count.
   own voice is the main audio (`keepAudio`/`ambient` semantics do not apply: clip audio plays at full volume), no AI
   narrator by default, and captions come from the clips' own speech: each segment may carry
   `words: [{ "text": "...", "start": 0.2, "end": 0.5 }]` with times relative to the segment's output start.
-  `analysis.clips[].words` holds whisper word-level timestamps (clip time) to build them from. Dead air and filler
-  between sentences is cut (jump cuts), with punch-in zooms alternating on each cut. Retention thresholds for
+  `voice.mjs` fills them from `analysis.clips[].words` (whisper, clip time) and splits each segment at pauses of 0.4 s
+  or more, and at sentence ends once a shot has run 2 s; segments with `focus`, `nupi` or `ambient` are not split. It can
+  run again after any edit. Punch-in zooms alternate on each jump cut. Retention thresholds for
   pacing are relaxed for this format (see retention script).

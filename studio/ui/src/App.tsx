@@ -132,7 +132,7 @@ export const App = () => {
           <label htmlFor="new-project">Nuevo proyecto</label>
           <select aria-label="Formato" value={format} onChange={(e) => setFormat(e.target.value)}>
             <option value="daily">Día a día</option>
-            <option value="explainer">Explicación</option>
+            <option value="explainer">Yo hablando</option>
           </select>
           <div className="row">
             <input id="new-project" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Nombre" />

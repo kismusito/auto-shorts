@@ -10,7 +10,7 @@ type Props = {
   detail: Detail; styles?: Record<string, Style>; rev: number; render: RenderState;
   onUploaded: () => void; onSend: (message: string) => void; onExport: () => void;
 };
-const FORMATS = { daily: 'día a día', explainer: 'explicación' };
+const FORMATS = { daily: 'día a día', explainer: 'yo hablando' };
 
 export const Stage = ({ detail, styles, rev, render, onUploaded, onSend, onExport }: Props) => {
   const player = useRef<PlayerRef>(null);
@@ -26,6 +26,7 @@ export const Stage = ({ detail, styles, rev, render, onUploaded, onSend, onExpor
     },
     [plan, slug, styles],
   );
+  const talking = (plan?.format ?? project?.format) === 'explainer';
   const clips = <ClipGrid detail={detail} onInclude={() => onSend('Agregué clips nuevos al inbox; inclúyelos en el video.')} />;
 
   if (!plan || !props) {
@@ -34,10 +35,10 @@ export const Stage = ({ detail, styles, rev, render, onUploaded, onSend, onExpor
         <ClipDrop slug={slug} compact={false} onUploaded={onUploaded} />
         {detail.clips.length > 0 && (
           <>
-            <label htmlFor="style-note">¿Qué fue lo que más te costó hoy, y lo hiciste igual?</label>
-            <input id="style-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ej.: hoy fue un día lento, enfócate en la mañana" disabled={detail.running} />
+            <label htmlFor="style-note">{talking ? '¿Qué cuentas en este video?' : '¿Qué fue lo que más te costó hoy, y lo hiciste igual?'}</label>
+            <input id="style-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder={talking ? 'Ej.: cómo organizo la semana' : 'Ej.: hoy fue un día lento, enfócate en la mañana'} disabled={detail.running} />
             <button type="button" className="primary" disabled={detail.running}
-              onClick={() => onSend(`Crea la primera versión del short con los clips del inbox.${note.trim() ? ` Lo que más me costó hoy: ${note.trim()}` : ''}`)}>
+              onClick={() => onSend(`Crea la primera versión del short con los clips del inbox.${note.trim() ? ` ${talking ? 'De qué hablo' : 'Lo que más me costó hoy'}: ${note.trim()}` : ''}`)}>
               {detail.running ? 'El equipo está creando el video…' : 'Crear video'}
             </button>
           </>
@@ -56,7 +57,7 @@ export const Stage = ({ detail, styles, rev, render, onUploaded, onSend, onExpor
       <header className="stage-head">
         {series && <strong>{series.name ? `${series.name} · ` : ''}Día {series.episode}</strong>}
         <span className="badge">{FORMATS[format]}</span>
-        <small className="grow">{(planFrames(plan) / FPS).toFixed(1)} s · {plan.segments.length} cortes{plan.voice ? '' : ' · sin voz'}</small>
+        <small className="grow">{(planFrames(plan) / FPS).toFixed(1)} s · {plan.segments.length} cortes{talking ? ' · tu voz' : plan.voice ? '' : ' · sin voz'}</small>
         {plan.voice?.draft && <span className="chip warn" title="Voz del sistema; con una clave de ElevenLabs se genera la voz final">voz de borrador</span>}
       </header>
 

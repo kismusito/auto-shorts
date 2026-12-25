@@ -1,13 +1,14 @@
 // Narrator for a project's plan.narration -> public/voice.mp3 + word timings in work/plan.json.
 // Then the cuts of a daily plan snap to the narration; `--snap-only` does just that with the voice already in the plan.
 // ElevenLabs when ELEVENLABS_API_KEY is set; otherwise a draft voice with macOS `say` (timings from whisper).
+// Explainer: no synthesis; the user's own speech gives the captions, and pauses become jump cuts.
 // Only for legacy narrated plans: a silent daily plan (texts, no narration) has no voice, and --snap-only snaps it to its cards.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { isSilent } from '../src/plan.ts';
 import { whisperWords } from './prepare.mjs';
-import { snapCuts } from './snap.mjs';
+import { cutSpeech, snapCuts } from './snap.mjs';
 
 const root = (file) => fileURLToPath(new URL(`../${file}`, import.meta.url));
 if (!process.argv[2] || !existsSync(process.argv[2])) {
@@ -20,6 +21,23 @@ const silent = isSilent(plan);
 const snapOnly = process.argv.includes('--snap-only');
 if (silent && !snapOnly) {
   console.log('Silent plan (the user\'s own words on screen, no narrator): no voice to make.');
+  process.exit(0);
+}
+
+if (plan.format === 'explainer') {
+  if (!existsSync('work/analysis.json')) {
+    console.error('work/analysis.json is missing: run prepare.mjs first.');
+    process.exit(1);
+  }
+  const before = plan.segments.length;
+  plan.segments = cutSpeech(plan, JSON.parse(readFileSync('work/analysis.json', 'utf8')).clips);
+  const spoken = plan.segments.reduce((n, s) => n + (s.words?.length ?? 0), 0);
+  if (!spoken) {
+    console.error('No speech was transcribed inside these segments: check the ranges, or use the daily format.');
+    process.exit(1);
+  }
+  writeFileSync('work/plan.json', JSON.stringify(plan, null, 2));
+  console.log(`Explainer: ${before} segments -> ${plan.segments.length} shots, ${spoken} caption words from the user's own voice.`);
   process.exit(0);
 }
 
@@ -51,10 +69,6 @@ const styles = JSON.parse(readFileSync(root('styles.json'), 'utf8'));
 const style = styles[plan.style] ?? Object.values(styles)[0];
 const narration = plan.narration?.trim();
 if (!narration) {
-  if (plan.format === 'explainer') {
-    console.log('Explainer without narration: the clips carry the voice, nothing to synthesize.');
-    process.exit(0);
-  }
   console.error('work/plan.json has no "narration" text.');
   process.exit(1);
 }

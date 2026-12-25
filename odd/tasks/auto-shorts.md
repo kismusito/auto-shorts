@@ -94,3 +94,10 @@ Earlier the same day: series became a day-by-day journey ("día N", no goal), da
 - [x] T25 Retention meter scores silent plans (reading speed, card timing) instead of voice metrics — route: delegated
 Checks: tsc, `npm test` with new asserts, dia-1 rebuilt from the studio chat and rendered, frames inspected.
 - Phase 5 evidence: tsc and `npm test` pass (parent re-ran); silent test plan scores 92, legacy dia-1 still 90; voice.mjs exits 0 on silent plans without network; rendered frames show hook, "día 1" marker and centered cards. Stock clips are silent, so real clip sound is untested.
+
+## Phase 6 — Two formats: real clips, and sometimes the user talking (user, 2026-12-24)
+User: "la idea es variar, entre clips reales principalmente y a veces yo hablando con mi voz."
+- [x] T26 `voice.mjs` on an explainer cuts pauses and writes captions from the user's own speech (`cutSpeech` in `scripts/snap.mjs`) — route: inline
+- [x] T27 Retention meter stops scoring the user's speech as a montage; studio wording for the spoken format — route: inline
+Evidence: tsc and `npm test` pass. Tested with system-voice speech over stock clips and with synthetic sound under the daily, never with real footage.
+Not built: the user's voice running over other clips (b-roll), and captions for speech inside a daily.

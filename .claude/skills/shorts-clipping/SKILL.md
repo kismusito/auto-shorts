@@ -41,7 +41,7 @@ Footage is mostly POV from smart glasses (wide, shaky, hands in frame) plus some
 - Any other phone close-up (not Nupi) may use `focus` without `nupi`.
 
 ## Explainer format
-- Follow the user's speech: keep complete sentences, cut silences longer than 0.4 s and filler, jump-cut between them.
+- Follow the user's speech: keep complete sentences and drop filler and repeated takes. `voice.mjs` cuts the pauses of 0.4 s or more and makes the jump cuts.
 - Shots of 2–6 s, none over 8 s. Open on the sentence that states the payoff, not on a greeting.
 
 ## Brand safety on the phone screen (from the Nupi playbook)

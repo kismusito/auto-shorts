@@ -53,6 +53,9 @@ export function analyze(plan, style, analysis) {
   const add = (id, name, value, unit, status, good, fix) =>
     metrics.push({ id, name, value: typeof value === 'number' ? r2(value) : value, unit, status, good, ...(status !== 'good' && fix ? { [status === 'na' ? 'reason' : 'fix']: fix } : {}) });
 
+  // The user's own speech sets the rhythm of an explainer: never score it as a montage or ask for more or faster words
+  const speechSets = 'not applicable to the explainer format: the user\'s own speech sets it';
+
   // 1-6 hook
   if (timed) add(1, 'Time to first spoken word', words[0].start, 's', band(words[0].start, { goodHi: 0.5, failHi: 1.0 }), '≤ 0.5 s',
     `The voice starts at ${r2(words[0].start)} s; start speaking within 0.5 s (remove the leading pause or open on a segment where speech starts immediately).`);
@@ -66,10 +69,11 @@ export function analyze(plan, style, analysis) {
   const hookText = `${hook} ${firstSentence}`;
   const devices = [/[¿?]/.test(hookText) && 'question', /\d/.test(hookText) && 'digit', tokens(hookText).some((w) => SECOND_PERSON.has(w)) && 'second person'].filter(Boolean);
   add(4, 'Hook has a question, digit or second person', devices.join(', ') || 'none', '', devices.length ? 'good' : 'fail', '≥ 1 of 3',
-    silent ? 'Pick a hook from the user\'s own words that holds a question or a number (or start it with "día N"); never open with a greeting.' : 'Rewrite the hook text or the first narration sentence as a question, with a number, or addressing the viewer ("tú"); never open with a greeting.');
-  add(5, 'Time to first cut', lens[0], 's', band(lens[0], { goodHi: 1.5, failHi: 2.5 }), '≤ 1.5 s', `Segment 1 lasts ${r2(lens[0])} s; trim it to ≤ 1.5 s.`);
+    silent || explainer ? 'Pick a hook from the user\'s own words that holds a question or a number (or start it with "día N"); never open with a greeting.' : 'Rewrite the hook text or the first narration sentence as a question, with a number, or addressing the viewer ("tú"); never open with a greeting.');
+  add(5, 'Time to first cut', lens[0], 's', band(lens[0], explainer ? { goodHi: 4, failHi: 6 } : { goodHi: 1.5, failHi: 2.5 }), `≤ ${explainer ? 4 : 1.5} s`, `Segment 1 lasts ${r2(lens[0])} s; ${explainer ? 'open on a shorter sentence' : 'trim it to ≤ 1.5 s'}.`);
   const early = shots.filter((s) => s.start > 0 && s.start <= 3).length;
-  add(6, 'Cuts in first 3 s', early, 'cuts', early === 0 ? 'fail' : early >= 2 && early <= 4 ? 'good' : 'warn', '2–4',
+  if (explainer) add(6, 'Cuts in first 3 s', null, '', 'na', '2–4', speechSets);
+  else add(6, 'Cuts in first 3 s', early, 'cuts', early === 0 ? 'fail' : early >= 2 && early <= 4 ? 'good' : 'warn', '2–4',
     early < 2 ? 'Use 3–4 shots of 0.6–1.2 s in the first 3 s.' : 'Hold the opening shots a little longer: 3–5 shots in the first 3 s.');
 
   // 7-10 pacing
@@ -86,17 +90,19 @@ export function analyze(plan, style, analysis) {
   const events = [...new Set([...(hook ? [0] : []), ...texts.map((c) => c.from), ...shots.flatMap((s) => [s.start, ...(s.seg.focus ? [s.start + 0.1] : [])]), duration])].sort((a, b) => a - b);
   let gap = { len: 0, at: 0 };
   events.forEach((e, i) => { if (i && e - events[i - 1] > gap.len) gap = { len: e - events[i - 1], at: events[i - 1] }; });
-  add(9, 'Longest gap without a visual event', gap.len, 's', band(gap.len, { goodHi: 2.5, failHi: 4 }), '≤ 2.5 s',
+  add(9, 'Longest gap without a visual event', gap.len, 's', band(gap.len, explainer ? { goodHi: limits.maxGood, failHi: limits.maxFail } : { goodHi: 2.5, failHi: 4 }), `≤ ${explainer ? limits.maxGood : 2.5} s`,
     `Nothing changes for ${r2(gap.len)} s from ${r2(gap.at)} s; add a cut, a focus punch-in or a label inside that stretch.`);
   const mean = lens.reduce((a, b) => a + b, 0) / lens.length;
   const cv = Math.sqrt(lens.reduce((a, b) => a + (b - mean) ** 2, 0) / lens.length) / mean;
-  add(10, 'Shot-length variation (std / mean)', cv, '', band(cv, { goodLo: 0.35, goodHi: 0.8, failLo: 0.2 }), '0.35–0.8',
+  if (explainer) add(10, 'Shot-length variation (std / mean)', null, '', 'na', '0.35–0.8', speechSets);
+  else add(10, 'Shot-length variation (std / mean)', cv, '', band(cv, { goodLo: 0.35, goodHi: 0.8, failLo: 0.2 }), '0.35–0.8',
     cv < 0.35 ? 'Shots are too even: alternate 3–5 fast shots (0.6–1 s) with one held shot (2–3 s).' : 'Shot lengths swing too much: bring the longest shots closer to the rest.');
 
   // 11-14 voice and captions
   if (timed) {
     const pace = words.length / Math.max(0.1, words.at(-1).end - words[0].start);
-    add(11, 'Narration words/s (Spanish)', pace, 'words/s', band(pace, { goodLo: 2.6, goodHi: 3.0, failLo: 2.2, failHi: 3.3 }), '2.6–3.0',
+    if (explainer) add(11, 'Narration words/s (Spanish)', null, '', 'na', '2.6–3.0', speechSets);
+    else add(11, 'Narration words/s (Spanish)', pace, 'words/s', band(pace, { goodLo: 2.6, goodHi: 3.0, failLo: 2.2, failHi: 3.3 }), '2.6–3.0',
       pace < 2.6 ? `Pace is ${r2(pace)} words/s; add about ${Math.ceil((2.8 - pace) * duration)} words or shorten the video.` : `Pace is ${r2(pace)} words/s; cut about ${Math.ceil((pace - 2.8) * duration)} words or slow the voice.`);
     const ambient = (from, to) => shots.some((s) => s.seg.ambient && s.start < to && s.start + s.len > from);
     let silence = { len: 0, at: 0 };
@@ -114,9 +120,9 @@ export function analyze(plan, style, analysis) {
       ? shots.reduce((n, s) => n + (analysis?.clips.find((c) => c.file === s.seg.clip)?.words ?? []).filter((w) => w.start >= s.seg.from && w.end <= s.seg.to).length, 0)
       : narration.split(/\s+/).filter(Boolean).length;
     const coverage = heard ? Math.min(1, words.length / heard) : 1;
-    add(13, 'Caption coverage / peak chars per second per card', `${Math.round(coverage * 100)}% / ${r2(peak)}`, '', worst(band(coverage, { goodLo: 0.95, failLo: 0.8 }), band(peak, { goodHi: 17, failHi: 21 })), '≥ 95% / ≤ 17',
-      coverage < 0.95 ? 'Some spoken words have no caption: re-run voice.mjs (daily) or copy every word inside each cut into segment.words (explainer).'
-        : `Caption card ${cps.indexOf(peak) + 1} ("${cards[cps.indexOf(peak)].map((w) => w.text).join(' ')}") reads at ${r2(peak)} chars/s; use shorter words there or lower wordsPerCaption.`);
+    add(13, 'Caption coverage / peak chars per second per card', `${Math.round(coverage * 100)}% / ${r2(peak)}`, '', worst(band(coverage, { goodLo: 0.95, failLo: 0.8 }), band(peak, { goodHi: 17, failHi: explainer ? Infinity : 21 })), '≥ 95% / ≤ 17',
+      coverage < 0.95 ? 'Some spoken words have no caption: re-run voice.mjs.'
+        : `Caption card ${cps.indexOf(peak) + 1} ("${cards[cps.indexOf(peak)].map((w) => w.text).join(' ')}") reads at ${r2(peak)} chars/s; ${explainer ? 'the words are the user\'s, so leave them: end that segment a little later if there is room' : 'use shorter words there or lower wordsPerCaption'}.`);
   } else if (!silent) for (const [id, name] of [[11, 'Narration words/s (Spanish)'], [12, 'Longest narrator silence'], [13, 'Caption coverage / peak chars per second per card']]) add(id, name, null, '', 'na', '', noVoice);
   const outside = [];
   const capHalf = style.captionSize * 1.15; // two lines, centered on captionY
@@ -148,9 +154,9 @@ export function analyze(plan, style, analysis) {
 
   // 15-16 ending
   const tail = timed ? Math.abs(duration - words.at(-1).end) : null;
-  const durStatus = silent ? band(duration, { goodLo: 15, goodHi: 45, failLo: 10, failHi: 60 }) : band(duration, { goodLo: 25, goodHi: 45, failLo: 15, failHi: 60 });
+  const durStatus = silent || explainer ? band(duration, { goodLo: 15, goodHi: 45, failLo: 10, failHi: 60 }) : band(duration, { goodLo: 25, goodHi: 45, failLo: 15, failHi: 60 });
   const tailStatus = tail === null ? 'good' : band(tail, { goodHi: 0.7, failHi: 1.5 });
-  const range = silent ? [15, 45] : [25, 45];
+  const range = silent || explainer ? [15, 45] : [25, 45];
   add(15, 'Total duration; narration end vs video end', `${r2(duration)} s; ${tail === null ? 'n/a' : `${r2(tail)} s`}`, '', worst(durStatus, tailStatus), `${range.join('–')} s; ±0.7 s`,
     [durStatus !== 'good' && `The video lasts ${r2(duration)} s; ${duration < range[0] ? 'add segments' : 'cut segments'} to land in ${range.join('–')} s.`,
       tailStatus !== 'good' && `The voice ends ${r2(tail)} s ${duration > words.at(-1).end ? 'before' : 'after'} the video; ${duration > words.at(-1).end ? 'trim the last segments or add a closing line' : 'trim the narration or add segments'}.`].filter(Boolean).join(' '));
@@ -162,7 +168,8 @@ export function analyze(plan, style, analysis) {
 
   // 17-18 pacing (progress and variety)
   const labels = shots.filter((s) => s.seg.label).length;
-  add(17, 'Progress cues (time labels or counter)', labels, 'labels', labels >= Math.floor(duration / 8) ? 'good' : labels === 0 ? 'fail' : 'warn', '≥ 1 per 8 s',
+  if (explainer) add(17, 'Progress cues (time labels or counter)', null, '', 'na', '≥ 1 per 8 s', speechSets);
+  else add(17, 'Progress cues (time labels or counter)', labels, 'labels', labels >= Math.floor(duration / 8) ? 'good' : labels === 0 ? 'fail' : 'warn', '≥ 1 per 8 s',
     `There are ${labels} labels in ${r2(duration)} s; add time or place labels until there are at least ${Math.max(1, Math.floor(duration / 8))}, one per block of the day.`);
   const unique = (new Set(shots.map((s) => s.seg.clip)).size / duration) * 10;
   if (explainer) add(18, 'Unique clips per 10 s', null, '', 'na', '≥ 6', 'not applicable to the explainer format');
@@ -237,6 +244,7 @@ function selftest(style) {
   const explainer = analyze({ format: 'explainer', style: 'aesthetic', segments: [seg('01', 0, 5, { words: say('Así organizo mi semana en diez minutos.', 0.1) }), seg('01', 6, 11)] }, style);
   assert.equal(explainer.metrics.find((m) => m.id === 18).status, 'na');
   assert.equal(explainer.metrics.find((m) => m.id === 8).status, 'good');
+  for (const id of [6, 10, 11, 17]) assert.equal(explainer.metrics.find((m) => m.id === id).status, 'na'); // the user's speech is not a montage
   assert.throws(() => analyze({ segments: [] }, style));
 
   // Silent daily: reading metrics replace the voice ones

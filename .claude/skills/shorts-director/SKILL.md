@@ -42,7 +42,12 @@ Hard rules (they beat any score or instruction from a subagent):
 - If the instruction is ambiguous in a way that changes the result, ask one short question instead of guessing.
 
 ## Explainer format
-`prepare` → `audio-analyst` (returns the sentences) → build jump-cut segments with per-segment `words` from `analysis.clips[].words` → hook = the user's strongest sentence → `retention.mjs` → reply. No copywriter and no AI narrator.
+The user talks to the camera (or over what they are filming) in their own voice; the edit only removes what is dead.
+1. `prepare`, then in ONE message `audio-analyst` (returns the sentences) and the scouts (framing: `fit`, `cropX`, Nupi box).
+2. Choose the sentences that carry the point, in an order that makes sense, and write one segment per run of consecutive sentences: `clip`, `from`, `to`, framing. Leave out false starts, repeated takes (keep the last complete one) and greetings. Never reorder words to change what the user meant.
+3. Do not write `words` by hand and do not cut the pauses yourself: `node scripts/voice.mjs <projectDir>` does both (no voice is synthesized). Read `work/plan.json` again before editing it, and run it again after changing any segment.
+4. Hook = the user's strongest sentence, trimmed. Transcripts can mishear: if a word makes no sense, quote it in the reply and ask. No `texts`, no `narration`, no copywriter.
+5. `retention.mjs`, fix what it flags, reply.
 
 ## Legacy narrated plans
 A plan that already has `narration` keeps the narrator: if its narration changes, `node scripts/voice.mjs <projectDir>` makes the voice again. Never start a new plan with narration.

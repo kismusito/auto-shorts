@@ -31,7 +31,8 @@ From the studio chat nobody can approve a command: run each one as a single plai
 (no `cd`, pipes, `&&` or redirections), and use Glob/Grep/Read for files.
 - `node scripts/prepare.mjs projects/<slug>` — normalize, transcribe, audio metrics, contact sheets (cached; `--force`).
 - `node scripts/voice.mjs projects/<slug> --snap-only` — move the cuts onto the text card starts (silent daily) or
-  onto the existing narration (legacy). Without `--snap-only` it only makes a narrator for legacy narrated plans
+  onto the existing narration (legacy). On an `explainer` (with or without the flag) it cuts the pauses and writes the captions
+  from the user's own speech. Without `--snap-only` it only makes a narrator for legacy narrated plans
   (ElevenLabs when `.env` has `ELEVENLABS_API_KEY`, else a draft voice; never print or ask for the key).
 - `node scripts/retention.mjs projects/<slug>` — retention meter → `work/retention.json`.
 - `node scripts/render.mjs projects/<slug>` — final MP4, loudness-normalized. Only when the user asks to export.

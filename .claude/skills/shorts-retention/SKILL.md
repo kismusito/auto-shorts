@@ -20,4 +20,4 @@ description: How to measure and fix the predicted retention of a short with the 
 
 The thresholds are creator-practice heuristics (see `docs/retention-research.md`), not guarantees. The tone of the
 series wins over the meter: never add hype, aggressive effects, a goal or a countdown to raise the score.
-For `format: "explainer"` the pacing thresholds are relaxed by the script.
+For `format: "explainer"` the script relaxes the shot lengths and skips the montage metrics (cuts, variation, pace, labels): the user's speech sets the rhythm. Never ask for words the user did not say.

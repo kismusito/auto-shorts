@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { captionCards, captionWords, cropPosition, isSilent, musicGain, validateTexts } from '../src/plan.ts';
 import { dHash, duplicates, exposure, jitter } from './prepare.mjs';
-import { snapCuts } from './snap.mjs';
+import { cutSpeech, snapCuts } from './snap.mjs';
 
 const near = (a, b, eps = 1e-3) => assert.ok(Math.abs(a - b) <= eps, `${a} should be within ${eps} of ${b}`);
 
@@ -112,6 +112,32 @@ for (let n = 0; n < 300; n++) {
   let t = 0;
   snap(segments, Array.from({ length: 60 }, () => { const start = (t += rand(0, 0.2)); return { text: rand(0, 1) > 0.8 ? 'x,' : 'x', start, end: (t += rand(0.1, 0.4)) }; }));
 }
+
+// Explainer: jump cuts on pauses, captions from the clip's own words
+const said = (text, start, end) => ({ text, start, end });
+const talkClip = { file: 'a', duration: 10, audio: { silences: [{ from: 1.5, to: 3 }] }, words: [said('uno', 0.5, 1), said('dos.', 1, 2.9), said('tres', 2.9, 3.6), said('cuatro.', 3.6, 5.5), said('cinco', 5.6, 6.5)] };
+const speech = (segments, clip = talkClip) => cutSpeech({ format: 'explainer', segments }, [clip]);
+let shots = speech([seg('a', 0, 10, { label: 'hoy', transition: 'dip' })]);
+assert.deepEqual(shots.map((s) => [s.from, s.to]), [[0.42, 1.65], [2.92, 5.6], [5.6, 6.65]]); // pause cut out; then a cut at the sentence end
+assert.deepEqual(shots.map((s) => s.words.map((w) => w.text).join(' ')), ['uno dos.', 'tres cuatro.', 'cinco']);
+assert.deepEqual(shots[1].words[0], { text: 'tres', start: 0.08, end: 0.68 }); // relative to the shot
+assert.deepEqual(shots.map((s) => s.label), ['hoy', undefined, undefined]);
+assert.deepEqual(shots.map((s) => s.transition), ['dip', undefined, undefined]);
+assert.deepEqual(speech(shots), [shots[0], ...shots.slice(1)]); // a second run changes nothing
+near(speech([seg('a', 2.9, 5.5, { speed: 2 })])[0].words[1].end, 1.29); // speed shortens the caption times too
+assert.equal(speech([seg('a', 0, 10, { nupi: true })]).length, 1); // a held shot keeps its range
+assert.deepEqual(speech([seg('b', 0, 2, { words: [said('viejo', 0, 1)] })]), [seg('b', 0, 2)]); // no speech: no captions
+// a word that whisper placed inside the pause starts where the sound does, so no dead air is left
+const late = speech([seg('a', 0, 10)], { ...talkClip, words: [said('uno', 0.5, 1), said('dos', 1, 1.5), said('"tres', 2, 2.6), said('cuatro', 2.6, 3.6), said('cinco', 3.6, 4)] });
+assert.deepEqual(late.map((s) => [s.from, s.to, s.words[0].text]), [[0.42, 1.65, 'uno'], [2.92, 4.15, 'tres']]);
+const spread = late[1].words;
+assert.ok(spread.every((w, i) => w.end - w.start > 0.1 && (!i || w.start >= spread[i - 1].end - 0.002)), 'captions follow one another');
+// the last word, placed past the end of the clip, is not lost
+const tail = speech([seg('a', 0, 10)], { ...talkClip, audio: { silences: [{ from: 6, to: 9.95 }] }, words: [...talkClip.words, said('seis.', 9, 11)] });
+assert.equal(tail.at(-1).words.at(-1).text, 'seis.');
+assert.ok(tail.at(-1).to <= 6.16);
+// quiet speech reported as silence is kept
+assert.equal(speech([seg('a', 0, 10)], { ...talkClip, audio: { silences: [{ from: 0, to: 10 }] } }).flatMap((s) => s.words).length, 5);
 
 // Silent plans: on-screen cards instead of a narrator
 const card = (text, from, to) => ({ text, from, to });
