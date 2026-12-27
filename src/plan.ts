@@ -30,6 +30,7 @@ export type Segment = {
   focus?: Box;
   nupi?: boolean;
   keepAudio?: boolean;
+  speech?: boolean; // daily: the user talking to the camera, so voice.mjs cuts its pauses and fillers
   ambient?: boolean;
   words?: Word[]; // explainer captions, times relative to the segment's output start
 };

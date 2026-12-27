@@ -9,7 +9,7 @@ const read = (file) => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')
 export function buildWeek(out, days) {
   if (new Set(days.map((d) => basename(resolve(d)))).size !== days.length) throw new Error('two days have the same folder name');
   const target = read(join(out, 'work/analysis.json'));
-  if (target && !target.week) throw new Error(`${out} holds clips and is not a weekly project: choose another folder`);
+  if (existsSync(join(out, 'inbox')) || (target && !target.week)) throw new Error(`${out} is not empty and is not a weekly project: choose another folder`);
 
   // Read and check every day before writing anything
   let episode = 1;
@@ -18,8 +18,10 @@ export function buildWeek(out, days) {
     const analysis = read(join(dir, 'work/analysis.json'));
     if (!analysis) throw new Error(`${dir}/work/analysis.json is missing: run prepare.mjs on that day first`);
     episode = Math.max(episode, read(join(dir, 'work/project.json'))?.episode ?? 1);
-    const buckets = new Map((read(join(dir, 'work/scores.json'))?.clips ?? []).map((c) => [c.id, c.bucket]));
-    return analysis.clips.map((clip) => {
+    const scored = read(join(dir, 'work/scores.json'))?.clips ?? [];
+    const buckets = new Map(scored.map((c) => [c.id, c.bucket]));
+    const hidden = new Set(scored.filter((c) => c.gate === 'privacy').map((c) => c.id));
+    return analysis.clips.filter((clip) => !hidden.has(clip.id)).map((clip) => {
       const id = `${day}-${clip.id}`;
       const sources = [join(dir, 'public', clip.file), join(dir, clip.sheet)];
       for (const source of sources) if (!existsSync(source)) throw new Error(`${source} is missing: run prepare.mjs on ${dir}`);

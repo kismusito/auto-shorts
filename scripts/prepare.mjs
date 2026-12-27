@@ -218,9 +218,15 @@ async function main() {
   const fresh = [];
   let next = 0;
   // A plan refers to clips by id: once there is one, known sources keep theirs and new ones are appended
-  const known = new Map(existsSync('work/plan.json') ? previous.map((c) => [c.source, c.id]) : []);
-  let last = Math.max(0, ...[...known.values()].map(Number));
-  const ids = probed.map((p, i) => (known.size ? known.get(p.name) ?? String(++last).padStart(pad, '0') : String(i + 1).padStart(pad, '0')));
+  // work/ids.json remembers removed and failed sources too, so an id is never handed to another clip
+  let plan = null;
+  try { plan = readFileSync('work/plan.json', 'utf8'); } catch {}
+  let saved = {};
+  try { saved = JSON.parse(readFileSync('work/ids.json', 'utf8')); } catch {}
+  const known = new Map(plan === null ? [] : [...previous.map((c) => [c.source, c.id]), ...Object.entries(saved)]);
+  let last = Math.max(0, ...[...known.values()].map(Number), ...[...(plan ?? '').matchAll(/clips\/(\d+)\.mp4/g)].map((m) => +m[1]));
+  const ids = probed.map((p, i) => (plan === null ? String(i + 1).padStart(pad, '0') : known.get(p.name) ?? String(++last).padStart(pad, '0')));
+  writeFileSync('work/ids.json', JSON.stringify({ ...Object.fromEntries(known), ...Object.fromEntries(probed.map((p, i) => [p.name, ids[i]])) }));
   // shortcut: the cache needs the same id, so a clip captured mid-day reprocesses the ones after it; rename outputs if that hurts
   const worker = async () => {
     for (let i = next++; i < sources.length; i = next++) {

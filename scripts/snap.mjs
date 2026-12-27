@@ -26,7 +26,7 @@ export function snapCuts(plan, durations) {
     const length = segFrames(seg);
     const next = all[i + 1];
     planned += length;
-    const held = seg.focus || seg.nupi || seg.ambient;
+    const held = seg.focus || seg.nupi || seg.ambient || seg.speech;
     let end = (durations[seg.clip] ?? seg.to) - (next ? CLIP_TAIL : 0);
     // Never replay frames that the next shot of the same clip shows
     if (next?.clip === seg.clip && next.from >= seg.to - 0.01) end = Math.min(end, next.from);
@@ -109,3 +109,7 @@ export function cutSpeech(plan, clips) {
     });
   });
 }
+
+// Daily: only the shots marked `speech` (the user talking to the camera) lose pauses and fillers; no captions are added
+export const cutDaily = (plan, clips) =>
+  plan.segments.flatMap((seg) => (seg.speech ? cutSpeech({ segments: [seg] }, clips).map(({ words: _, ...shot }) => shot) : [seg]));

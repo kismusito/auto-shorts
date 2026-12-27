@@ -46,6 +46,13 @@ test('a week is a normal project made of every day clip, discards included, in c
   assert.equal(readFileSync(join(a, 'work/analysis.json'), 'utf8'), before);
 
   assert.throws(() => buildWeek(a, [b]), /not a weekly project/); // never write over a day
+  const fresh = join(root, 'dia-3');
+  mkdirSync(join(fresh, 'inbox'), { recursive: true }); // a day that was not prepared yet
+  assert.throws(() => buildWeek(fresh, [b]), /not a weekly project/);
+
+  const c = day(root, 'dia-4', 4, [['01', null], ['02', null]], [{ id: '01', gate: 'privacy', bucket: 'discard' }]);
+  buildWeek(join(root, 'private-week'), [c]);
+  assert.deepEqual(json(join(root, 'private-week/work/analysis.json')).clips.map((x) => x.id), ['dia-4-02']);
   assert.equal(readFileSync(join(a, 'work/analysis.json'), 'utf8'), before);
   assert.throws(() => buildWeek(join(root, 'other'), [join(root, 'missing')]), /analysis\.json/);
   assert.equal(existsSync(join(root, 'other')), false);

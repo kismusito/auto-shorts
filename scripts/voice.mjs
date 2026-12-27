@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { fileURLToPath } from 'node:url';
 import { isSilent } from '../src/plan.ts';
 import { whisperWords } from './prepare.mjs';
-import { cutSpeech, snapCuts } from './snap.mjs';
+import { cutDaily, cutSpeech, snapCuts } from './snap.mjs';
 
 const root = (file) => fileURLToPath(new URL(`../${file}`, import.meta.url));
 if (!process.argv[2] || !existsSync(process.argv[2])) {
@@ -43,6 +43,7 @@ if (plan.format === 'explainer') {
 
 function snapAndSave() {
   const clips = existsSync('work/analysis.json') ? JSON.parse(readFileSync('work/analysis.json', 'utf8')).clips : [];
+  plan.segments = cutDaily(plan, clips);
   const before = plan.segments;
   plan.segments = snapCuts(plan, Object.fromEntries(clips.map((c) => [c.file, c.duration])));
   writeFileSync('work/plan.json', JSON.stringify(plan, null, 2));

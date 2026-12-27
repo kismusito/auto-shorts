@@ -49,7 +49,9 @@ posted: the user reviews the video and publishes by hand.
 7. Overlays: one identity (`aesthetic`). Visibly edited, not produced: mostly hard cuts; `zoom` or `panTo` on a static shot,
    never two movements at once; `focus` at most 2; whip/dip only on a real time or place jump, at most 2; `clock` once per
    time block, only from that clip's `recordedAt` local time, never guessed.
-8. Optional: `node scripts/voice.mjs <projectDir> --snap-only` moves the cuts onto the card starts; read `work/plan.json` again.
+8. `node scripts/voice.mjs <projectDir> --snap-only` moves the cuts onto the card starts. In a `daily`, mark every segment where
+   the user talks to the camera with `speech: true`: this command also cuts its pauses and fillers (required then). Read
+   `work/plan.json` again and re-fit the cards, since the video gets shorter.
 9. Call `retention-critic`. Apply its fixes (re-call `copywriter` if the words must change), at most 3 rounds or until `listo`.
 10. Reply: duration, clips used out of the total, hook, cards, retention score, what is still weak, whether there is real sound.
 
@@ -62,7 +64,9 @@ nothing hides faces, plates or screens.
 1. `node scripts/week.mjs projects/week-YYYY-WW projects/<day> ...` (the days of that week; they are not modified).
 2. In the week project, plan with `format: "weekly"` (16:9, silent like the daily): one thread across the days, mostly
    chronological, 8–12 min at most and never padded, discarded clips welcome when they serve it. Take `fit`/`cropY` from each
-   day's `work/scout.json`. The user's words only on cards. Skip `score.mjs` and the retention meter; export like a daily.
+   day's `work/scout.json`. The user's words only on cards. Score every day first: that is what keeps private clips out of the
+   week. Skip `score.mjs` on the week and the retention meter. Export with `render.mjs` only; `publisher` and `publish.mjs` are
+   for shorts, so put the weekly title and description in your reply.
 
 ## Iterating from the chat (a plan exists)
 - Small, clear edits ("cambia el gancho", "quita el clip del gimnasio", "más lento"): edit `work/plan.json` (or `styles.json`) directly — no team needed; a new hook or card must still be the user's own words. If only the segments changed, `node scripts/voice.mjs <projectDir> --snap-only` lands the cuts on the cards (or on the narration of a legacy plan) again.
