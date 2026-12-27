@@ -24,6 +24,7 @@ const ALLOWED_TOOLS = [
   'Read', 'Edit', 'Write', 'Glob', 'Grep', 'Task', 'Skill', // Task = subagents (its name in CLI 2.1.x)
   'Bash(node scripts/prepare.mjs:*)', 'Bash(node scripts/voice.mjs:*)', 'Bash(node scripts/render.mjs:*)',
   'Bash(node scripts/retention.mjs:*)',
+  'Bash(node scripts/score.mjs:*)', 'Bash(node scripts/publish.mjs:*)', 'Bash(node scripts/week.mjs:*)',
   'Bash(ffmpeg:*)', 'Bash(ffprobe:*)',
 ];
 // Live files in work/ and the SSE event each one emits when it changes

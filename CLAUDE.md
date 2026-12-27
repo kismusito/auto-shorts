@@ -7,17 +7,19 @@ Anthropic API key or SDK call.
 
 ## For every "make / change the short" request
 Use the `shorts-director` skill. It coordinates the team in `.claude/agents/` (clip-scout, audio-analyst,
-copywriter, retention-critic) and the knowledge in `.claude/skills/` (shorts-clipping, shorts-copy, shorts-audio,
+hook-scorer, copywriter, retention-critic, publisher) and the knowledge in `.claude/skills/` (shorts-clipping, shorts-copy, shorts-audio,
 shorts-retention). Messages from the studio start with `Studio chat. Project dir: projects/<slug>.`
 
 ## Non-negotiables
+- Mostly chronological: only the cold open and the payoff leave capture order without a stated reason.
+- No blur step and no posting: the user reviews each video and publishes by hand from `out/publish.txt`.
 - Never invent footage, app screens or facts. Only what the clips show.
 - The series is a day-by-day journey with no fixed goal ("día N", never "día N de X"). Day 1 is the user's manifesto; every later day is proof. Firm and honest, never hype.
 - Nupi (the user's app) is a companion that is always there: when the phone is brought close, focus and highlight
   it gently. Never sell it — no calls to action, no feature pitch, named at most once in passing.
-- Two formats: `daily` (silent montage: the clips' real sound and on-screen cards made only of the user's own words —
+- Formats: `weekly` (16:9 YouTube video from the week's days), `daily` (silent montage: the clips' real sound and on-screen cards made only of the user's own words —
   no AI voice, the AI only edits) and `explainer` (the user explains something in their own voice).
-- Work only inside the project dir you were given, plus `styles.json` for style changes.
+- Work only inside the project dir you were given (the weekly reads its day projects), plus `styles.json` for style changes.
 
 ## Layout
 - `projects/<slug>/inbox/` clips in order · `work/` analysis, sheets, plan, scout, retention · `public/` normalized
@@ -36,5 +38,8 @@ From the studio chat nobody can approve a command: run each one as a single plai
   (ElevenLabs when `.env` has `ELEVENLABS_API_KEY`, else a draft voice; never print or ask for the key).
 - `node scripts/retention.mjs projects/<slug>` — retention meter → `work/retention.json`.
 - `node scripts/render.mjs projects/<slug>` — final MP4, loudness-normalized. Only when the user asks to export.
+- `node scripts/score.mjs projects/<slug>` — apply the score gates and weights (`--check-order`: report shots out of capture order).
+- `node scripts/publish.mjs projects/<slug>` — `work/publish.json` → `out/publish.txt` and `out/cover.jpg`.
+- `node scripts/week.mjs projects/week-YYYY-WW projects/<day>...` — build the weekly project from day projects.
 - `npm test` — self-checks (developer use, Node 22.18+).
 - `npm run studio` — the web studio at http://localhost:4321.
