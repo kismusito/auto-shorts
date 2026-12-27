@@ -21,8 +21,11 @@ All times in seconds. All paths project-relative. Unknown fields are ignored; ev
   }]
 }
 ```
-`width`/`height` are the normalized clip's size: vertical sources are cover-cropped to 1080x1920; horizontal sources
-(`width > height`) keep their whole frame inside 1920x1080, and their contact sheet shows that whole frame.
+`width`/`height` are the normalized clip's size: 9:16 sources (and narrower) are cover-cropped to 1080x1920; portrait
+sources wider than 9:16 (3:4 glasses: 1080x1440) keep their whole frame, 1080 wide; horizontal sources
+(`width > height`) keep their whole frame inside 1920x1080. A contact sheet always shows the normalized clip.
+Clips are numbered by capture time (those without one go last, in filename order); `recordedAt` carries the local
+offset when the file has it.
 HDR sources (HLG, PQ) are converted to BT.709.
 `shake` is the source's camera jitter (static 0–1.3, walking about 4, a moving train about 19; avoid > 6).
 `stabilized: true` means the clip had mild shake (2–6) and was steadied, with an 8% crop, because it measurably helped.
@@ -59,15 +62,16 @@ hash per second, behind `duplicateOf`).
 ```
 - Segment output length = `(to - from) / speed`. `speed` 0.5–8 (speed ramps for commute/walking).
 - `fit`: `cover` (default) fills the 9:16 frame and crops the rest — a horizontal 16:9 clip keeps a vertical slice 32% of
-  its width. `blur` shows the whole frame, centered, over a blurred enlarged copy of itself; use it for horizontal clips
-  whose subject does not fit in that slice.
+  its width, a 3:4 clip 75%. `blur` shows the whole frame, centered, over a blurred enlarged copy of itself; use it for
+  clips wider than 9:16 whose subject does not fit in that slice.
 - `cropX` (0–1, default 0.5): the subject's centre across the clip's width. With `cover` on a horizontal clip the slice
-  is centered there and stops at the frame's edges. No effect on vertical clips or with `blur`.
+  is centered there and stops at the frame's edges. No effect on 9:16 clips or with `blur`.
 - `transition` applies at the start of the segment (default `cut`).
 - `focus`: normalized box (0–1, top-left origin) of the region to spotlight inside the 1080x1920 frame, that
-  is, after the crop. A box measured on a horizontal clip's whole frame (its contact sheet) has to be converted: for 16:9
-  with `cover`, `left = clamp(cropX − 0.158, 0, 0.684)`, `x' = (x − left) / 0.316`, `w' = w / 0.316`, `y` and `h` unchanged;
-  with `blur`, `y' = 0.342 + 0.316·y`, `h' = 0.316·h`, `x` and `w` unchanged. The
+  is, after the crop. A box measured on the whole frame (contact sheet) of a clip wider than 9:16 has to be converted,
+  with `s = 0.5625 · height / width` (16:9: 0.316; 3:4: 0.75). With `cover`, `left = clamp(cropX − s/2, 0, 1 − s)`,
+  `x' = (x − left) / s`, `w' = w / s`, `y` and `h` unchanged; with `blur`, `y' = (1 − s)/2 + s·y`,
+  `h' = s·h`, `x` and `w` unchanged. The
   composition eases from the full frame into that box (never upscaling more than 2.2x) and draws a soft highlight
   around it. Used when the phone is brought close to the camera.
 - `nupi: true` marks a segment where the Nupi app is on screen; it gets the same gentle, consistent treatment every
