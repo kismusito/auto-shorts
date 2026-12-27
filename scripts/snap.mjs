@@ -71,8 +71,12 @@ const tighten = (clip) => {
   return moved;
 };
 
+// Sounds that are never words. "este", "o sea", "pues" and the like carry meaning, so they stay.
+const isFiller = (w) => /^(e+h+|e+h*m+|m{2,}|a+h+)$/.test(w.text.toLowerCase().replace(/\P{L}/gu, ''));
+
 // Explainer: caption words of every segment from the clip's transcript, and a jump cut at each pause of 0.4 s or more
 // and at sentence ends once a shot has run 2 s. A word belongs to a segment when its middle is inside; words are never cut in half.
+// Fillers are cut out too, except in held shots.
 export function cutSpeech(plan, clips) {
   return plan.segments.flatMap(({ words: _, ...seg }) => {
     const clip = clips.find((c) => c.file === seg.clip);
@@ -88,10 +92,11 @@ export function cutSpeech(plan, clips) {
 
     const shots = [];
     for (const i of said) {
+      if (isFiller(words[i])) continue;
       const shot = shots.at(-1);
       const pause = shot && words[i].start - words[i - 1].end >= DEAD_AIR;
       const sentence = shot && /[.?!…]$/.test(words[i - 1].text) && words[i - 1].end - words[shot[0]].start >= 2;
-      if (!shot || pause || sentence) shots.push([i]);
+      if (!shot || pause || sentence || isFiller(words[i - 1])) shots.push([i]);
       else shot.push(i);
     }
     // A little air around the speech, never reaching into the neighbouring word
