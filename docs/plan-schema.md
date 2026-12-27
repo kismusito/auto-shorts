@@ -47,6 +47,9 @@ hash per second, behind `duplicateOf`).
     "zoom": "in | out | none",
     "fit": "cover | blur",
     "cropX": 0.5,
+    "cropY": 0.5,
+    "panTo": 0.7,
+    "clock": "7:42",
     "transition": "cut | whip | flash | dip",
     "label": "6:00",
     "focus": { "x": 0.32, "y": 0.40, "w": 0.36, "h": 0.42 },
@@ -66,12 +69,18 @@ hash per second, behind `duplicateOf`).
   clips wider than 9:16 whose subject does not fit in that slice.
 - `cropX` (0–1, default 0.5): the subject's centre across the clip's width. With `cover` on a horizontal clip the slice
   is centered there and stops at the frame's edges. No effect on 9:16 clips or with `blur`.
+- `cropY` (0–1, default 0.5): the same across the clip's height; only matters when the clip is taller than the canvas
+  (vertical and 3:4 clips in a weekly video).
+- `panTo` (0–1, optional): `cropX` eases to this value over the shot. `cover` only; do not combine with `focus`.
+- `clock` (optional): small time stamp at the top right, e.g. `"7:42"`. Only from the clip's `recordedAt` when it
+  carries a local offset (not `Z`); never guessed. Consecutive segments with the same value show one stamp.
 - `transition` applies at the start of the segment (default `cut`).
 - `focus`: normalized box (0–1, top-left origin) of the region to spotlight inside the 1080x1920 frame, that
   is, after the crop. A box measured on the whole frame (contact sheet) of a clip wider than 9:16 has to be converted,
   with `s = 0.5625 · height / width` (16:9: 0.316; 3:4: 0.75). With `cover`, `left = clamp(cropX − s/2, 0, 1 − s)`,
   `x' = (x − left) / s`, `w' = w / s`, `y` and `h` unchanged; with `blur`, `y' = (1 − s)/2 + s·y`,
-  `h' = s·h`, `x` and `w` unchanged. The
+  `h' = s·h`, `x` and `w` unchanged. In a weekly (16:9) frame
+  a clip taller than 16:9 swaps the axes, with `s = 0.5625 · width / height` and `cropY` for `cropX`. The
   composition eases from the full frame into that box (never upscaling more than 2.2x) and draws a soft highlight
   around it. Used when the phone is brought close to the camera.
 - `nupi: true` marks a segment where the Nupi app is on screen; it gets the same gentle, consistent treatment every
@@ -114,7 +123,12 @@ from `docs/retention-research.md` section 7. A "visual event" is a cut, a transi
 punch-in, a speed change, or the hook text; caption word pops do not count.
 
 ## Formats
-`plan.format`: `"daily"` (default) or `"explainer"`.
+`plan.format`: `"daily"` (default), `"explainer"` or `"weekly"`.
+- `weekly`: the horizontal 1920x1080 YouTube video of a week, built in a project made by
+  `node scripts/week.mjs projects/week-YYYY-WW projects/<day> [projects/<day>...]` (all day clips hard-linked with
+  ids like `dia-1-07`, capture order, each with `day` and, when the day was scored, `bucket`, discards included).
+  It behaves like a silent daily (`texts`, which may be `[]`); `retention.mjs` skips it. Text sits in the lower third
+  inside x 96–1824, y 60–1020. `render.mjs` writes it to `out/short.mp4` too.
 - `daily`: dense aesthetic montage of the day's clips, **silent**: the clips' real sound (plus music only if the
   project has a track) and `texts` cards built only from the user's own words. No AI narrator. Plans that still
   carry `narration` + `voice` are legacy and keep rendering with the narrator and captions from `voice.words`.

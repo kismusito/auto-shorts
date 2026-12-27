@@ -13,14 +13,25 @@ Footage is mostly POV from smart glasses (wide, shaky, hands in frame) plus some
 - `duplicateOf` in `analysis.json` lists near-identical clips. Never use two clips that are duplicates of each other: keep the better one.
 - Prefer shots where the day looks good: light, order, calm, hands doing something. The viewer should want this life.
 
-## Horizontal clips
-- A clip with `width > height` in `analysis.json` loses two thirds of its frame when cropped to 9:16. When the subject fits in that vertical slice and the clip is sharp, prefer `fit: "cover"` with the scout's `cropX` (the subject's centre): it fills the screen. Otherwise use `fit: "blur"` (whole frame over a blurred copy of itself).
-- `focus` boxes are measured after the crop: convert the scout's box as `docs/plan-schema.md` explains.
+## Clips wider than 9:16 (horizontal, and glasses 3:4)
+- A clip with `width / height > 0.5625` in `analysis.json` loses part of its width in a short: 16:9 keeps a slice 32% wide, 3:4 keeps 75%. Frame it as a point of view on the thing that matters in that shot (the hands, the object, the face), not on the middle of the frame.
+- When that thing fits in the slice and the clip is sharp, use `fit: "cover"` with the scout's `cropX` (its centre): it fills the screen. Otherwise use `fit: "blur"` (whole frame over a blurred copy of itself).
+- One static crop per segment, no tracking. Only when the subject clearly crosses the frame, or to travel from hands to face, add `panTo` (the `cropX` the shot ends on).
+- `focus` boxes are measured after the crop: convert the scout's box with the formula in `docs/plan-schema.md`, for 3:4 clips too. Do not combine `focus` with `panTo`.
 - Do not alternate `cover` and `blur` shot by shot: keep runs of the same fit so the frame does not jump.
+
+## Clock stamp
+- `clock: "7:42"` puts a small time stamp on a shot. Take it only from that clip's `recordedAt` when it carries a local offset (`-0500`); a UTC time (ends in `Z`) or `null` means no `clock`. Never guess or round a time.
+- A few per video, where the time of day helps; not on every shot, and not the same information as a `label`.
+
+## Weekly video (`format: "weekly"`, 1920x1080)
+- Project made with `node scripts/week.mjs projects/week-YYYY-WW projects/<day>...`; clips discarded from a day are included (`bucket: "discard"`) and may be used.
+- A silent daily in horizontal: same `texts` rules, chronological, no 60 s limit, and the retention meter skips it.
+- Clips taller than 16:9 use `fit: "cover"` with the scout's `cropY`, or `fit: "blur"` when what matters does not fit. `focus` boxes are in the 16:9 frame.
 
 ## Structure for a daily short (25–45 s)
 1. Frame 0 = the most striking or moving shot of the whole day (not the chronological first), with `hook.text` on it.
-2. The order follows the story the copywriter returns (its text cards), not the clock: the day can open on its end and jump in time. Use a discreet `label` ("6:10", "gym") where it helps the viewer follow a time jump.
+2. The order is mostly chronological. Only the cold open (first shot) and the payoff (last shot) may leave capture order without a stated reason; any other shot out of order needs one (`node scripts/score.mjs <projectDir> --check-order` lists them). Use a discreet `label` ("gym") where it helps the viewer follow a time jump.
 3. Show 20–40 clips out of ~100. Leave the rest out without regret.
 4. End on the calmest, most satisfying shot, under the last text card. No outro. Prefer a last shot that matches the first so the video loops.
 

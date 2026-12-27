@@ -1,7 +1,7 @@
 import { AbsoluteFill, Audio, Sequence, Series, interpolate, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import { Captions, TextCard } from './Captions';
 import { Clip } from './Clip';
-import { Hook, Label, Look, ProgressBar, SeriesMarker, Title } from './Overlays';
+import { Clock, Hook, Label, Look, ProgressBar, SeriesMarker, Title } from './Overlays';
 import { FPS, captionWords, getStyle, hookSeconds, isSilent, musicGain, timeline, type Plan } from './plan';
 
 export { FPS, getStyle, planFrames } from './plan';
@@ -15,9 +15,15 @@ export const Short: React.FC<Plan> = (plan) => {
   const style = getStyle(plan);
   const items = timeline(plan);
   const explainer = plan.format === 'explainer';
-  const silent = isSilent(plan);
+  const silent = plan.format === 'weekly' || isSilent(plan); // the weekly video is a silent montage
   const extra = Math.max(0, durationInFrames - items.reduce((sum, it) => sum + it.frames, 0));
   const labels = items.filter((it) => it.seg.label);
+  // One stamp per run of shots with the same time, so it does not fade at every cut
+  const clocks = items.flatMap((it, i) => {
+    if (!it.seg.clock || it.seg.clock === items[i - 1]?.seg.clock) return [];
+    const after = items.slice(i).find((next) => next.seg.clock !== it.seg.clock);
+    return [{ text: it.seg.clock, start: it.start, frames: (after?.start ?? durationInFrames) - it.start }];
+  });
   const words = captionWords(plan);
   const musicFade = interpolate(frame, [durationInFrames - FPS / 2, durationInFrames], [1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
   return (
@@ -38,10 +44,15 @@ export const Short: React.FC<Plan> = (plan) => {
           <Label text={seg.label!} style={style} />
         </Sequence>
       ))}
+      {clocks.map((c) => (
+        <Sequence key={c.start} from={c.start} durationInFrames={c.frames} layout="none">
+          <Clock text={c.text} style={style} />
+        </Sequence>
+      ))}
       {plan.voice && !explainer && !silent && <Audio src={asset(plan, plan.voice.file)} />}
       {plan.music && <Audio src={asset(plan, plan.music.file)} loop volume={Math.min(1, (plan.music.volume ?? 0.12) * musicGain(plan)(frame / FPS)) * musicFade} />}
       {words.length > 0 && <Captions words={words} style={style} />}
-      {silent && plan.texts!.map((c) => (
+      {silent && plan.texts?.map((c) => (
         <Sequence key={c.from} from={Math.round(c.from * FPS)} durationInFrames={Math.max(1, Math.round((c.to - c.from) * FPS))} layout="none">
           <TextCard text={c.text} style={style} />
         </Sequence>

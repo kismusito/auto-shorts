@@ -6,6 +6,14 @@ export const H = 1920;
 // Safe rectangle for all text (platform UI covers the rest): x 60-960, y 250-1500
 export const SAFE = { left: 60, top: 250, width: 900, bottom: 1500 };
 
+// The weekly video is horizontal; everything else is a 9:16 short
+export const canvas = (format?: Plan['format']) => (format === 'weekly' ? { width: H, height: W } : { width: W, height: H });
+// Where text goes on a canvas; captionY is the style's, for the vertical one
+export const layout = (width: number, height: number, captionY: number) =>
+  width > height
+    ? { safe: { left: 96, top: 60, width: width - 192, bottom: height - 60 }, hookTop: 320, captionTop: 0.82 * height }
+    : { safe: SAFE, hookTop: 520, captionTop: captionY * height };
+
 export type Word = { text: string; start: number; end: number };
 export type Box = { x: number; y: number; w: number; h: number };
 export type Segment = {
@@ -14,6 +22,9 @@ export type Segment = {
   zoom?: 'in' | 'out' | 'none';
   fit?: 'cover' | 'blur'; // blur: whole frame over a blurred copy of itself (horizontal sources)
   cropX?: number; // 0-1, subject centre in the clip's width; with fit "cover" the crop follows it (default 0.5)
+  cropY?: number; // the same in its height, for clips taller than the canvas (the weekly 16:9)
+  panTo?: number; // 0-1, cropX moves there over the shot
+  clock?: string; // "7:42", the clip's local recording time
   transition?: 'cut' | 'whip' | 'flash' | 'dip';
   label?: string;
   focus?: Box;
@@ -25,7 +36,7 @@ export type Segment = {
 export type TextCard = { text: string; from: number; to: number }; // seconds of the output timeline
 export type Style = (typeof styles)['aesthetic'];
 export type Plan = {
-  format?: 'daily' | 'explainer';
+  format?: 'daily' | 'explainer' | 'weekly';
   style: string;
   series?: { name: string; episode: number };
   hook?: { text: string };
@@ -111,9 +122,14 @@ export const captionCards = (words: Word[], style: Pick<Style, 'wordsPerCaption'
   return cards;
 };
 
-// object-position that centres `cropX` of the image in the frame and stops at its edges. Percentages resolve against
+// object-position that centres (cropX, cropY) of the image in the frame and stops at its edges. Percentages resolve against
 // (frame - image), so this holds for any aspect ratio without knowing the clip's size.
-export const cropPosition = (cropX = 0.5) => `clamp(100%, calc(${(cropX * 100).toFixed(2)}% + ${((0.5 - cropX) * W).toFixed(2)}px), 0%) 50%`;
+const cropAxis = (at: number, size: number) => `clamp(100%, calc(${(at * 100).toFixed(2)}% + ${((0.5 - at) * size).toFixed(2)}px), 0%)`;
+export const cropPosition = (cropX = 0.5, cropY = 0.5, width = W, height = H) => `${cropAxis(cropX, width)} ${cropY === 0.5 ? '50%' : cropAxis(cropY, height)}`;
+
+// cropX at `progress` (0-1) of the shot, easing toward panTo
+export const panX = ({ cropX = 0.5, panTo }: Pick<Segment, 'cropX' | 'panTo'>, progress: number) =>
+  panTo === undefined ? cropX : cropX + (panTo - cropX) * (0.5 - Math.cos(Math.PI * progress) / 2);
 
 // Music multiplier at t seconds: 1 while someone speaks or an ambient shot plays, up to 2 (+6 dB) elsewhere
 export const musicGain = (plan: Plan) => {

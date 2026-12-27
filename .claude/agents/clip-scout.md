@@ -11,7 +11,7 @@ First read `.claude/skills/shorts-clipping/SKILL.md`.
 
 You are given a project dir and a list of clip ids. For each id:
 1. Read its entry in `<projectDir>/work/analysis.json` (duration, transcript, audio, frames, sheetTimes, shake, duplicateOf).
-2. Open `<projectDir>/work/sheets/<id>.jpg` with Read. Frames run left to right, top to bottom, at the seconds in `sheetTimes`. Vertical clips show the final 1080x1920 crop; horizontal clips (`width > height` in the analysis) show the whole frame.
+2. Open `<projectDir>/work/sheets/<id>.jpg` with Read. Frames run left to right, top to bottom, at the seconds in `sheetTimes`. A sheet shows the whole normalized frame: 9:16 clips are what the short shows; wider ones (3:4 glasses, horizontal) still have to be cropped.
 3. Judge only what you can see. If a sheet is unclear, say so; never guess what an app or screen shows.
 
 Return ONLY a JSON array, one object per clip, no prose:
@@ -28,6 +28,7 @@ Return ONLY a JSON array, one object per clip, no prose:
   "moments": [{ "from": 1.2, "to": 2.3, "why": "el chorro cae y sube el vapor" }],
   "fit": "cover",
   "cropX": 0.7,
+  "cropY": 0.4,
   "phoneClose": false,
   "nupi": null,
   "skip": null
@@ -38,10 +39,12 @@ Return ONLY a JSON array, one object per clip, no prose:
 - `what`: one short Spanish phrase. `block`: madrugada | mañana | mediodía | tarde | noche (use `recordedAt` when present, else the light and activity).
 - `quality` 1–5 (sharp, stable, well lit) and `aesthetic` 1–5 (would someone want this life?).
 - `moments`: 1–2 ranges of 0.6–2.5 s inside the clip, away from the first/last 0.4 s, best first.
-- `fit`: only for horizontal clips. `cover` when the clip is sharp and everything that matters fits in a vertical slice about a third (32%) of the frame's width, wherever that slice is; otherwise `blur`. Omit for vertical clips.
-- `cropX`: with `fit: "cover"`, the centre of that slice across the frame's width (0 left, 1 right). Centre the part that tells the story, during the moments you picked: for a face in profile that is eyes, nose and mouth, not the whole head. Check that nothing important is cut at `cropX ± 0.16`.
+- Point of view: first decide what matters in the moments you picked (the hands doing something, the object, the face) and frame on that, not on the middle of the picture.
+- `fit`: only for clips wider than 9:16 (`width / height > 0.5625`). The visible vertical slice is `s = 0.5625 · height / width` of the frame's width (16:9: 0.32; 3:4: 0.75). `cover` when the clip is sharp and what matters fits in that slice, wherever it is; otherwise `blur`. Omit for 9:16 clips.
+- `cropX`: with `fit: "cover"`, the centre of that slice across the frame's width (0 left, 1 right). For a face in profile centre eyes, nose and mouth, not the whole head. Check that nothing important is cut at `cropX ± s/2`.
+- `cropY`: for every clip taller than 16:9 (9:16 and 3:4 included), the height (0 top, 1 bottom) of what matters, for the horizontal weekly video, which keeps a band `0.5625 · width / height` of the frame's height (9:16: 0.32; 3:4: 0.42). Omit for 16:9 clips.
 - `phoneClose`: true when a phone screen fills a large part of the frame.
-- `nupi`: when the phone is close and the Nupi app is on it, `{ "from": s, "to": s, "box": { "x": 0-1, "y": 0-1, "w": 0-1, "h": 0-1 } }` with the screen's box in the frame; compare with the reference images in `brand/nupi/` if that folder exists. If you cannot tell which app it is, set `phoneClose: true`, `nupi: null` and add `"unsure": "phone close, app not identifiable"`.
+- `nupi`: when the phone is close and the Nupi app is on it, `{ "from": s, "to": s, "box": { "x": 0-1, "y": 0-1, "w": 0-1, "h": 0-1 } }` with the screen's box in the whole frame as the sheet shows it, never converted to the crop (the plan builder converts it); compare with the reference images in `brand/nupi/` if that folder exists. If you cannot tell which app it is, set `phoneClose: true`, `nupi: null` and add `"unsure": "phone close, app not identifiable"`.
 - `skip`: a reason when the clip should not be used (dark, `shake` > 6, duplicate of another id — see `duplicateOf` —, nothing happens), else null.
 
 How to recognise Nupi (see `brand/nupi/ref-*.png`): a light, off-white interface with a dark green accent, rounded

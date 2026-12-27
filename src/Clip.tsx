@@ -1,11 +1,11 @@
-import { AbsoluteFill, Easing, Freeze, OffthreadVideo, interpolate, useCurrentFrame } from 'remotion';
-import { FPS, H, W, cropPosition, type Box, type Segment, type Style } from './plan';
+import { AbsoluteFill, Easing, Freeze, OffthreadVideo, interpolate, useCurrentFrame, useVideoConfig } from 'remotion';
+import { FPS, cropPosition, panX, type Box, type Segment, type Style } from './plan';
 
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 const MAX_FOCUS = 2.2;
 
 // Eases from the full frame into the box (centered, never past MAX_FOCUS, never showing an edge) and holds
-const focusAt = (box: Box, frame: number) => {
+const focusAt = (box: Box, frame: number, W: number, H: number) => {
   const p = interpolate(frame, [3, 13], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) });
   const target = Math.max(1, Math.min(MAX_FOCUS, 1 / box.w, 1 / box.h));
   const scale = 1 + (target - 1) * p;
@@ -20,12 +20,13 @@ export const Clip: React.FC<{
   explainer: boolean; silent: boolean; punch: boolean; nextTransition?: string;
 }> = ({ seg, src, frames, index, style, explainer, silent, punch, nextTransition }) => {
   const frame = useCurrentFrame();
+  const { width, height } = useVideoConfig();
   const zoom = seg.zoom ?? (explainer ? 'none' : style.zoomDefault);
   const amount = zoom === 'none' ? 0 : style.zoomAmount;
   const progress = Math.min(frame / frames, 1);
   const kenBurns = 1 + amount * (zoom === 'out' ? 1 - progress : progress);
   const settle = interpolate(frame, [0, 6], [1 + amount * 0.75, 1], clamp);
-  const focus = seg.focus ? focusAt(seg.focus, frame) : null;
+  const focus = seg.focus ? focusAt(seg.focus, frame, width, height) : null;
   const accent = seg.nupi ? style.nupiAccent : style.accent;
 
   // Whip: the outgoing shot slides away and the incoming one slides in, both blurred, scaled so no edge shows
@@ -62,7 +63,7 @@ export const Clip: React.FC<{
           {/* Holds the last frame when the narration outlasts the clip */}
           <Freeze frame={frames - 1} active={frame >= frames}>
             {seg.fit === 'blur' && video('cover', 0, { filter: 'blur(36px) brightness(0.72)', transform: 'scale(1.15)' })}
-            {video(seg.fit === 'blur' ? 'contain' : 'cover', volume, seg.fit === 'blur' ? undefined : { objectPosition: cropPosition(seg.cropX) })}
+            {video(seg.fit === 'blur' ? 'contain' : 'cover', volume, seg.fit === 'blur' ? undefined : { objectPosition: cropPosition(panX(seg, Math.min(1, frame / Math.max(1, frames - 1))), seg.cropY, width, height) })}
           </Freeze>
         </AbsoluteFill>
       </AbsoluteFill>

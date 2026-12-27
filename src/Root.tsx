@@ -1,4 +1,5 @@
 import { Composition } from 'remotion';
+import { canvas } from './plan';
 import { FPS, Short, planFrames, type Plan } from './Short';
 
 const defaultPlan: Plan = { style: 'aesthetic', segments: [] };
@@ -12,6 +13,6 @@ export const RemotionRoot: React.FC = () => (
     fps={FPS}
     durationInFrames={30}
     defaultProps={defaultPlan}
-    calculateMetadata={({ props }) => ({ durationInFrames: planFrames(props) })}
+    calculateMetadata={({ props }) => ({ durationInFrames: planFrames(props), ...canvas(props.format) })}
   />
 );

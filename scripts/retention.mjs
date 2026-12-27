@@ -282,6 +282,10 @@ if (process.argv.includes('--selftest')) {
   try {
     const plan = JSON.parse(readFileSync(`${dir}/work/plan.json`, 'utf8'));
     const analysis = existsSync(`${dir}/work/analysis.json`) ? JSON.parse(readFileSync(`${dir}/work/analysis.json`, 'utf8')) : null;
+    if (plan.format === 'weekly') {
+      console.log('weekly plan: retention meter skipped (its limits are for shorts of 60 s or less)');
+      process.exit(0);
+    }
     result = analyze(plan, styles[plan.style] ?? Object.values(styles)[0], analysis);
   } catch (err) {
     console.error(`Invalid plan: ${err.message}`);

@@ -1,6 +1,7 @@
 import { Player, type PlayerRef } from '@remotion/player';
 import { useMemo, useRef, useState } from 'react';
 import { FPS, Short, planFrames, type Plan, type Style } from '../../../src/Short';
+import { canvas } from '../../../src/plan';
 import type { Detail, RenderState } from './App';
 import { ClipDrop, ClipGrid } from './Clips';
 import { RetentionPanel } from './Retention';
@@ -10,7 +11,7 @@ type Props = {
   detail: Detail; styles?: Record<string, Style>; rev: number; render: RenderState;
   onUploaded: () => void; onSend: (message: string) => void; onExport: () => void;
 };
-const FORMATS = { daily: 'día a día', explainer: 'yo hablando' };
+const FORMATS = { daily: 'día a día', explainer: 'yo hablando', weekly: 'semanal' };
 
 export const Stage = ({ detail, styles, rev, render, onUploaded, onSend, onExport }: Props) => {
   const player = useRef<PlayerRef>(null);
@@ -51,6 +52,7 @@ export const Stage = ({ detail, styles, rev, render, onUploaded, onSend, onExpor
   const series = plan.series ?? (project && { name: '', episode: project.episode });
   const format = plan.format ?? project?.format ?? 'daily';
   const rendering = render && !render.done;
+  const size = canvas(format);
 
   return (
     <main className="stage">
@@ -61,9 +63,9 @@ export const Stage = ({ detail, styles, rev, render, onUploaded, onSend, onExpor
         {plan.voice?.draft && <span className="chip warn" title="Voz del sistema; con una clave de ElevenLabs se genera la voz final">voz de borrador</span>}
       </header>
 
-      <div className="player">
+      <div className="player" style={format === 'weekly' ? { aspectRatio: '16 / 9', width: '100%', height: 'auto', minHeight: 0 } : undefined}>
         <Player ref={player} component={Short} inputProps={props} durationInFrames={planFrames(plan)} fps={FPS}
-          compositionWidth={1080} compositionHeight={1920} controls loop acknowledgeRemotionLicense style={{ width: '100%', height: '100%' }} />
+          compositionWidth={size.width} compositionHeight={size.height} controls loop acknowledgeRemotionLicense style={{ width: '100%', height: '100%' }} />
         <div className="pulse" key={rev} />
       </div>
 
