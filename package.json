@@ -1,6 +1,7 @@
 {
   "name": "auto-shorts",
   "private": true,
+  "license": "PolyForm-Noncommercial-1.0.0",
   "type": "module",
   "scripts": {
     "prepare-clips": "node scripts/prepare.mjs",
