@@ -20,17 +20,22 @@ Delivery: ask-on-risk, local commits only. Tests: `npm test` (Node). Engram mirr
 - S9 Weekly horizontal YouTube video from the week's footage, including discarded clips.
 
 ## Tasks
-- [ ] T1 import and order (S1), delegated
-- [ ] T2 classifier and hook scorer, score and chronology checks (S2, S4, S5), delegated
-- [ ] T3 filler cutting (S3), delegated
-- [ ] T4 publish package (S8), delegated
-- [ ] T5 reframing (S6)
-- [ ] T6 overlays and identity (S7)
-- [ ] T7 director orchestration, CLAUDE.md, plan schema (S2-S8)
-- [ ] T8 weekly video (S9)
+- [x] T1 import and order (S1), delegated, commit 81b41c9
+- [x] T2 classifier and hook scorer, score and chronology checks (S2, S4, S5), delegated, commit 2506c2f
+- [x] T3 filler cutting (S3), delegated, commit 93805fa
+- [x] T4 publish package (S8), delegated, commit f9684f3
+- [x] T5 reframing (S6), commit 7b14b29
+- [x] T6 overlays and identity (S7), commit 7b14b29
+- [x] T7 director orchestration, CLAUDE.md, plan schema (S2-S8), commit 8a1b2fd
+- [x] T8 weekly video (S9), commit 7b14b29
 
 ## Log
 - L1 (2026-12-26, voice): "Sí, empieza con todo el workflow."
 - Earlier spoken requirements are quoted in the specs; the design draft is `docs/agent-pipeline.md`.
 - T1-T4 run in parallel (disjoint files); each writer reads this document up to here.
 - Not available: real glasses or iPhone footage. Bundling the Figtree font needs a download the user has not approved.
+- Verification (independent): 5 blockers (reused or lost clip ids, week into a day folder, privacy gate dropped in the
+  weekly, talking shots not cut in dailies), fixed in 97d27a3 and rechecked. `npm test` 21 tests pass.
+- Open: nothing tried on real glasses or iPhone footage or with the agents on a real project; reframing is a static crop
+  (no tracking, no Apple Vision); fillers whisper does not transcribe stay; Figtree not bundled; studio cannot create a
+  weekly project from its UI. Risk: items 1 (clip ids) and 2 (studio allowlist runs score, publish and week).

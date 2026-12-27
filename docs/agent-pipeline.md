@@ -1,6 +1,6 @@
 # Agent pipeline: design draft (2026-12-26)
 
-Draft for review. Nothing here is implemented. The flow comes from a voice conversation; confirm it before building.
+Implemented on `feat/agent-pipeline` (see `odd/tasks/agent-pipeline.md`), not yet tried on real footage. The flow comes from a voice conversation; confirm it before building.
 Details, sources and unverified claims live in [research/](research/). The research predates the decisions below: its
 blur and auto-publishing parts no longer apply.
 
